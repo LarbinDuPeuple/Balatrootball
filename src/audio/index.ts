@@ -11,7 +11,7 @@ function load(): SoundPrefs {
 }
 
 /** Dosage de chaque bruitage (1 par défaut). */
-const MIX: Record<string, number> = { survol: 1.5, clic: 1.9, refus: 1.5, fenetre: 1.8, carte: 1.7, choix: 1.4, repose: 1.4, jette: 1.8, secoue: 1.9, niveau: 2.2, achat: 1.9, vente: 1.4, coupdenvoi: 1.6, fin: 1.6, bonus: 1.3, star: 1.5, consigne: 1.4, debloque: 1.5, filet: 0.7, ouvre: 0.8, titre: 0.8 };
+const MIX: Record<string, number> = { survol: 1.5, clic: 2.6, refus: 1.5, fenetre: 1.8, carte: 2.2, choix: 2.1, force: 1.7, danger: 2, repose: 1.9, jette: 1.8, secoue: 1.9, niveau: 2.2, achat: 1.9, vente: 1.4, coupdenvoi: 1.6, fin: 1.6, bonus: 1.7, star: 1.5, consigne: 1.4, debloque: 1.5, filet: 0.7, ouvre: 0.8, titre: 0.8 };
 
 class Sound {
   prefs = load();
@@ -47,7 +47,7 @@ class Sound {
   private to(p: AudioParam, v: number, tc = 0.05) { p.setTargetAtTime(v, this.c!.currentTime, tc); }
   private apply() {
     if (!this.c) return; const p = this.prefs, k = (v: number) => (v / 10) ** 1.6;
-    this.to(this.master.gain, p.muet ? 0 : 1, 0.03); this.to(this.mus.gain, k(p.musique) * 0.75); this.to(this.fx.gain, k(p.effets) * 1.15); this.to(this.crowd.gain, k(p.foule));
+    this.to(this.master.gain, p.muet ? 0 : 1.6, 0.03); this.to(this.mus.gain, k(p.musique) * 0.75); this.to(this.fx.gain, k(p.effets) * 1.15); this.to(this.crowd.gain, k(p.foule));
   }
   set(p: Partial<SoundPrefs>) { Object.assign(this.prefs, p); try { localStorage.setItem(KEY, JSON.stringify(this.prefs)); } catch { /* réglage non mémorisé */ } this.apply(); listeners.forEach(f => f()); }
 
