@@ -9,6 +9,8 @@ import { setupCamera } from '../ui/screen';
 import { backdrop, burst, crt } from '../ui/backdrop';
 import { moveTile } from '../ui/tiles';
 import { CardView, cardTip } from '../ui/Card';
+import { soundButton } from '../ui/soundui';
+import { sound } from '../audio';
 import { tip, hideTip } from '../ui/Tooltip';
 import { staffIcon, staffTip, STAFF_TIER_COLOR } from '../ui/icons';
 
@@ -19,7 +21,8 @@ export class TitleScene extends Phaser.Scene {
   constructor() { super('title'); }
   create() {
     setupCamera(this);
-    backdrop(this, 'titre');
+    backdrop(this, 'titre'); sound.music('titre'); sound.stadium(true, -0.3);
+    soundButton(this, 38, 38, 21);
     // vitrine : sept stars différentes à chaque visite
     const picks = Phaser.Utils.Array.Shuffle(VITRINE.slice()).slice(0, 7), fan: CardView[] = picks.map((id, i) => {
       const k = i - 3, v = new CardView(this, W / 2, H + 200, id); v.setHome(W / 2 + k * 142, 392 + k * k * 7, k * 0.055); v.setScale(1.18).setDepth(5 + i);
@@ -127,7 +130,7 @@ export class TitleScene extends Phaser.Scene {
       layer.add(txt(this, x, 508, (MOVES as any)[k].ex || '', 15, C.sky, { align: 'center', wordWrap: { width: 240 } }).setOrigin(0.5, 0).setLineSpacing(-3));
       this.tweens.add({ targets: tile, scaleX: 1, duration: 240, delay: i * 140, ease: 'Back.out' });
       tile.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        chosen = k; tiles.forEach((tl, ii) => { const on = pack[ii] === k; tl.setOn(on); this.tweens.add({ targets: tl, y: on ? 346 : 356, duration: 120 }); });
+        sound.play('choix', pack.indexOf(k)); chosen = k; tiles.forEach((tl, ii) => { const on = pack[ii] === k; tl.setOn(on); this.tweens.add({ targets: tl, y: on ? 346 : 356, duration: 120 }); });
         go.setEnabled(true).setLabel('Tirer mon effectif');
       });
       return tile;
@@ -148,7 +151,7 @@ export class TitleScene extends Phaser.Scene {
     sorted.forEach((id, i) => {
       const v = new CardView(this, W / 2 - (per - 1) * gx / 2 + (i % per) * gx, 232 + Math.floor(i / per) * 242, id);
       v.sway = false; v.setScale(0, sc); v.setAlpha(0); layer.add(v); tip(v, () => cardTip(id));
-      this.time.delayedCall(250 + i * 80, () => { if (!v.active) return; this.cameras.main.shake(50, 0.0016); this.tweens.add({ targets: v, scaleX: sc, alpha: 1, duration: 220, ease: 'Back.out' }); if (P[id].star) burst(this, v.x, v.y, [C.gold, C.cream], 60); });
+      this.time.delayedCall(250 + i * 80, () => { if (!v.active) return; sound.play(P[id].star ? 'legende' : 'carte', i % 7); this.cameras.main.shake(50, 0.0016); this.tweens.add({ targets: v, scaleX: sc, alpha: 1, duration: 220, ease: 'Back.out' }); if (P[id].star) burst(this, v.x, v.y, [C.gold, C.cream], 60); });
     });
     const again = new Button(this, W / 2 - 190, 652, 340, 50, redraws ? `Nouveau tirage (${redraws})` : 'Plus de nouveau tirage', C.sky, () => { hideTip(this); close(); this.time.delayedCall(160, () => this.openDraw(move, redraws - 1)); }, 21);
     const go = new Button(this, W / 2 + 190, 652, 340, 50, 'Commencer la saison', C.gold, () => {

@@ -12,6 +12,8 @@ import { backdrop, burst, crt } from '../ui/backdrop';
 import { CardView, cardTip } from '../ui/Card';
 import { tip, hideTip, wasLongPress } from '../ui/Tooltip';
 import { moveIcon, staffIcon, itemIcon, moveTip, staffTip, itemTip, portraitTex, TIER_COLOR } from '../ui/icons';
+import { soundButton } from '../ui/soundui';
+import { sound } from '../audio';
 import { Tile, formula, itemTile, moveTile, packArt, staffTile } from '../ui/tiles';
 
 const SB_X = 16, SB_W = 280, IN = SB_X + 14, RX = 312;
@@ -24,10 +26,11 @@ export class MercatoScene extends Phaser.Scene {
 
   create() {
     setupCamera(this);
-    backdrop(this, 'mercato');
+    backdrop(this, 'mercato'); sound.music('mercato'); sound.stadium(false);
     this.cameras.main.fadeIn(250, 11, 13, 26);
     this.root = this.add.container(0, 0);
     this.render();
+    soundButton(this, SB_X + SB_W - 34, 48, 2);
     crt(this);
     // booster payé mais pas encore choisi (page rechargée) : on le rouvre
     if (S.G.pendingPack) this.openPack(S.G.pendingPack.kind, S.G.pendingPack.content);
@@ -36,7 +39,7 @@ export class MercatoScene extends Phaser.Scene {
   buy(cost: number, fn: () => void, x: number, y: number) {
     const G = S.G;
     if (G.budget < cost) return;
-    G.budget = money(G.budget - cost); fn();
+    G.budget = money(G.budget - cost); fn(); sound.play('achat');
     this.render();
     floatText(this, x, y, '-' + fmt(cost), C.red, 20); burst(this, x, y, [C.gold, C.cream], 22);
   }
@@ -70,7 +73,7 @@ export class MercatoScene extends Phaser.Scene {
     if (!G.items.length) add(txt(this, IN + 96, 449, 'aucune', 15, C.muted));
     G.items.forEach((k: string, i: number) => add(tip(itemIcon(this, SB_X + 134 + i * 48, 463, k, 42), () => itemTip(k))));
     const rc = rerollCost(G);
-    add(new Button(this, mid, 531, SB_W - 6, 44, `Relancer (${fmt(rc)})`, C.green, () => { if (G.budget < rc) return; G.budget = money(G.budget - rc); G.rerolls++; makeOffer(G, true); this.render(); }, 20)).setEnabled(G.budget >= rc);
+    add(new Button(this, mid, 531, SB_W - 6, 44, `Relancer (${fmt(rc)})`, C.green, () => { if (G.budget < rc) return; sound.play('relance'); G.budget = money(G.budget - rc); G.rerolls++; makeOffer(G, true); this.render(); }, 20)).setEnabled(G.budget >= rc);
     add(new Button(this, mid, 589, SB_W - 6, 44, 'Ton effectif', C.sky, () => this.squad(), 20));
     const next = add(new Button(this, mid, 656, SB_W - 6, 60, 'Prochain match', C.gold, () => {
       next.kill(); saveRun(G, 'match'); this.cameras.main.fadeOut(250, 11, 13, 26); this.time.delayedCall(260, () => this.scene.start('match'));
@@ -102,7 +105,7 @@ export class MercatoScene extends Phaser.Scene {
       const pc = add(packArt(this, x, y, 122, 172, pk.name, PACK_COL[kind], used ? [] : this.packFace(kind, 1), used));
       if (!used) this.tweens.add({ targets: pc, y: y - 5, angle: { from: -1, to: 1.2 }, duration: 1100 + i * 140, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
       add(txt(this, x + 76, y - 66, pk.desc, 16, used ? C.muted : C.cream2, { wordWrap: { width: 146 } }).setLineSpacing(-3));
-      const open = () => { if (G.budget < price || why) return; G.budget = money(G.budget - price); G.offer.packs[kind] = true; G.pendingPack = { kind, content: packContent(G, kind) }; this.render(); this.openPack(kind, G.pendingPack.content); };
+      const open = () => { if (G.budget < price || why) return; sound.play('achat'); G.budget = money(G.budget - price); G.offer.packs[kind] = true; G.pendingPack = { kind, content: packContent(G, kind) }; this.render(); this.openPack(kind, G.pendingPack.content); };
       const b = add(new Button(this, x + 146, y + 56, 138, 42, why || fmt(price), C.gold, open, why ? 15 : 20)); b.setEnabled(!why && G.budget >= price);
       tip(pc, () => ({ title: 'Booster ' + pk.name, lines: [pk.desc, `Prix : ${fmt(price)}`, 'Un seul achat par mercato'], accent: PACK_COL[kind] }));
       if (b.enabled) pc.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(pc)) open(); });
@@ -142,6 +145,7 @@ export class MercatoScene extends Phaser.Scene {
     const finish = () => { delete G.pendingPack; hideTip(this); close(); this.time.delayedCall(140, () => this.render()); };
     const picked: string[] = [];
     const take = (id: string) => {
+      sound.play(kind === 'entrainement' ? 'niveau' : kind === 'consignes' ? 'consigne' : 'debloque');
       if (kind === 'joueurs' && !G.squad.includes(id)) { G.squad.push(id); G.signed = (G.signed || 0) + 1; }
       if (kind === 'entrainement') G.levels[id] = (G.levels[id] || 0) + (hasStaff(G, 'hitzfeld') ? 2 : 1);
       if (kind === 'consignes') G.items.push(id);
@@ -149,10 +153,11 @@ export class MercatoScene extends Phaser.Scene {
     };
     const pack = packArt(this, cx, cy, 190, 268, pk.name, PACK_COL[kind], this.packFace(kind, 1.55));
     layer.add(pack); pack.setScale(0.6);
+    this.time.delayedCall(260, () => sound.play('secoue')); this.time.delayedCall(720, () => { if (pack.active) sound.play('secoue'); });
     this.tweens.add({ targets: pack, scale: 1, duration: 220, ease: 'Back.out' });
     this.tweens.add({
       targets: pack, angle: { from: -5, to: 5 }, duration: 60, delay: 260, yoyo: true, repeat: 7, onComplete: () => {
-        this.cameras.main.flash(220, 255, 240, 200); this.cameras.main.shake(140, 0.006);
+        sound.play('ouvre'); this.cameras.main.flash(220, 255, 240, 200); this.cameras.main.shake(140, 0.006);
         burst(this, cx, cy, [PACK_COL[kind], C.gold, C.cream], 120);
         pack.destroy();
         const cardW = kind === 'joueurs' ? 1.35 : 1;
@@ -171,10 +176,10 @@ export class MercatoScene extends Phaser.Scene {
           if (star) {
             // une star : rayons dorés derrière la carte
             const ray = this.add.image(x, y, 'lueur').setTint(C.gold).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(420, 520).setAlpha(0); layer.add(ray);
-            this.tweens.add({ targets: ray, alpha: 0.85, duration: 300, delay: 200 + i * 160, onComplete: () => { if (ray.active) this.tweens.add({ targets: ray, alpha: 0.45, duration: 700, yoyo: true, repeat: -1 }); burst(this, x, y, [C.gold, C.cream], 90); } });
+            this.tweens.add({ targets: ray, alpha: 0.85, duration: 300, delay: 200 + i * 160, onStart: () => sound.play('legende'), onComplete: () => { if (ray.active) this.tweens.add({ targets: ray, alpha: 0.45, duration: 700, yoyo: true, repeat: -1 }); burst(this, x, y, [C.gold, C.cream], 90); } });
           }
           layer.add(obj); obj.setScale(0, cardW);
-          this.tweens.add({ targets: obj, scaleX: cardW, duration: 260, delay: i * 160, ease: 'Back.out' });
+          this.tweens.add({ targets: obj, scaleX: cardW, duration: 260, delay: i * 160, ease: 'Back.out', onStart: () => sound.play('carte', i) });
           obj.setInteractive({ useHandCursor: true });
           obj.on('pointerover', () => { if (!picked.includes(id) && left > 0) this.tweens.add({ targets: obj, y: y - 8, duration: 90 }); });
           obj.on('pointerout', () => { if (!picked.includes(id)) this.tweens.add({ targets: obj, y, duration: 90 }); });
@@ -192,8 +197,8 @@ export class MercatoScene extends Phaser.Scene {
     layer.add([icon, fit(txt(this, W / 2, 354, question, 20).setOrigin(0.5), 500),
       new Button(this, W / 2 - 115, 424, 200, 46, yes, C.red, () => { fn(); close(); this.time.delayedCall(140, () => this.render()); }, 20), new Button(this, W / 2 + 115, 424, 200, 46, 'Garder', C.gold, close, 20)]);
   }
-  confirmStaff(k: string) { this.ask(`Revendre ${(STAFF as any)[k].name} pour ${fmt(sellStaffValue(k))} ?`, 'Revendre', staffIcon(this, W / 2, 284, k, 88), () => sellStaff(S.G, k)); }
-  confirmMove(k: string) { const lv = S.G.levels[k] || 0; this.ask(`Retirer ${(MOVES as any)[k].name}${lv ? ` (niveau ${lv + 1})` : ''} pour de bon ?`, 'Retirer', moveIcon(this, W / 2, 284, k, 80), () => removeMove(S.G, k)); }
+  confirmStaff(k: string) { this.ask(`Revendre ${(STAFF as any)[k].name} pour ${fmt(sellStaffValue(k))} ?`, 'Revendre', staffIcon(this, W / 2, 284, k, 88), () => { sellStaff(S.G, k); sound.play('vente'); }); }
+  confirmMove(k: string) { const lv = S.G.levels[k] || 0; this.ask(`Retirer ${(MOVES as any)[k].name}${lv ? ` (niveau ${lv + 1})` : ''} pour de bon ?`, 'Retirer', moveIcon(this, W / 2, 284, k, 80), () => { removeMove(S.G, k); sound.play('jette'); }); }
 
   squad() {
     const G = S.G, { layer, close } = modal(this, 1236, 690, C.sky), P = PLAYERS as any;
@@ -205,7 +210,7 @@ export class MercatoScene extends Phaser.Scene {
       const cv = new CardView(this, x, y, id); cv.setScale(0.98); cv.sway = false; layer.add(cv); tip(cv, () => cardTip(id));
       if (goals) { const g = notchG(notchG(this.add.graphics(), x + 14, y - 66, 46, 26, 5, C.edge), x + 16, y - 64, 42, 22, 4, C.gold); layer.add([g, txt(this, x + 37, y - 53, `${goals} but${goals > 1 ? 's' : ''}`, 13, C.ink).setOrigin(0.5)]); }
       layer.add(new Button(this, x, y + 112, 118, 28, 'Vendre ' + fmt(sellValue(G, id)), C.red, () => {
-        if (!sellPlayer(G, id)) return;
+        if (!sellPlayer(G, id)) return; sound.play('vente');
         close(); this.render(); this.time.delayedCall(140, () => this.squad());
         floatText(this, x, y, `${shortName(P[id])} vendu`, C.green, 18);
       }, 15).setEnabled(G.squad.length > MIN_SQUAD));

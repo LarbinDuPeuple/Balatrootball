@@ -19,6 +19,8 @@ const check = (ok, msg) => { if (!ok) errs.push(msg); };
 const wait = ms => pg.waitForTimeout(ms);
 const shot = n => pg.screenshot({ path: `${out}/${tag}-${n}.png` });
 let box, s;
+const heard = id => pg.evaluate(i => i in window.__sound.last, id);
+const song = async id => { for (let i = 0; i < 25 && await pg.evaluate(() => window.__sound.state.song) !== id; i++) await wait(200); const st = await pg.evaluate(() => window.__sound.state); check(st.ctx === 'running' && st.song === id, `musique ${id} attendue, ${JSON.stringify(st)}`); };
 const load = async (go) => { await go(); await pg.waitForFunction(() => window.game?.scene.getScenes(true).length, null, { timeout: 20000 }); await wait(1300); box = await pg.locator('canvas').boundingBox(); s = box.width / 1280; };
 const click = async (x, y, ms = 250) => { await pg.mouse.move(box.x + x * s, box.y + y * s); await pg.mouse.down(); await pg.mouse.up(); await wait(ms); };
 const hover = async (x, y) => { await pg.mouse.move(box.x + x * s, box.y + y * s); await wait(500); };
@@ -42,6 +44,10 @@ const PROFILE = { unlocked: ['zinedine-zidane', 'thierry-henry', 'paolo-maldini'
 await pg.evaluate(p => localStorage.setItem('mercato-profil-v1', JSON.stringify(p)), PROFILE);
 await load(() => pg.reload());
 if (part === '1') {
+// son : démarre au premier appui, réglages mémorisés
+await click(38, 38, 600); await song('titre'); await shot('00-son'); await press('–', 300); await press('Tout couper', 300);
+await load(() => pg.reload()); const pr = await pg.evaluate(() => window.__sound.prefs); check(pr.muet && pr.foule === 5, 'réglages du son perdus ' + JSON.stringify(pr));
+await pg.keyboard.press('m'); check(!await pg.evaluate(() => window.__sound.prefs.muet), 'touche M sans effet');
 await press('Collection'); await shot('02-collection');
 await press('Entraîneurs ('); await hover(640, 210); await shot('03-entraineurs'); await press('×');
 await press('Nouvelle partie'); await shot('04-campagnes');
@@ -63,6 +69,7 @@ for (let k = 0; k < 9; k++) {
   await pg.waitForFunction(() => { const sc = window.game.scene.getScene('match'); return !sc.busy || window.__S.M.over; }, null, { timeout: 15000 }).catch(() => errs.push('action bloquée'));
   await wait(150);
 }
+await song('match'); for (const id of ['carte', 'choix', 'force', 'precision', 'danger', 'tir', 'jette', 'coupdenvoi']) check(await heard(id), 'son absent : ' + id);
 // bannière de but, puis victoire forcée pour voir la suite
 await pg.evaluate(() => { const sc = window.game.scene.getScene('match'); sc.goalBanner('kylian-mbappe', 'DOUBLÉ !', 'Le stade explose pour Mbappé !'); }); await wait(650); await shot('13-but');
 await load(() => pg.reload()); await press('Continuer', 1800); check(await scene() === 'match' || await scene() === 'mercato', 'reprise impossible');
@@ -75,7 +82,7 @@ if (await scene() === 'match') {
   const st = await pg.evaluate(() => window.__S.G.stage); await press('Aller au mercato', 1800, true);
   check(await pg.evaluate(() => window.__S.G.stage) === st, 'double appui : étape sautée');
 }
-check(await scene() === 'mercato', 'pas de mercato'); await shot('15-mercato');
+check(await scene() === 'mercato', 'pas de mercato'); await song('mercato'); check(await heard('fin'), 'sifflet final absent'); await shot('15-mercato');
 await pg.evaluate(() => { const G = window.__S.G; G.budget = 90; G.staff = ['domenech', 'happel', 'trapattoni', 'hitzfeld', 'mister']; G.items = ['remontada']; window.game.scene.getScene('mercato').render(); }); await wait(300);
 await press('Relancer', 500); await shot('16-mercato-riche');
 // booster : rechargement après paiement, il doit se rouvrir
@@ -83,7 +90,7 @@ await click(400, 490, 300); await opened(); await shot('17-booster');
 const pend = await pg.evaluate(() => window.__S.G.pendingPack?.content.join()); check(!!pend, 'booster non mémorisé');
 await load(() => pg.reload()); await press('Continuer', 300); await opened();
 check(await pg.evaluate(() => window.__S.G.pendingPack?.content.join()) === pend, 'booster perdu au rechargement');
-const n0 = await pg.evaluate(() => window.__S.G.squad.length); await click(640, 375, 20); await click(640, 375, 900);
+const n0 = await pg.evaluate(() => window.__S.G.squad.length); await click(640, 375, 20); await click(640, 375, 1800);
 check(await pg.evaluate(() => window.__S.G.squad.length) === n0 + 1, 'un seul joueur attendu');
 await click(720, 490, 300); await opened(); await shot('18-entrainement'); await press('Ne rien prendre');
 await click(1030, 490, 300); await opened(); await shot('19-consignes'); await press('Ne rien prendre');

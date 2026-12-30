@@ -44,6 +44,8 @@ export class Pitch {
   private bg = document.createElement('canvas'); private ours: Actor[] = []; private opp: Actor[] = [];
   private ball = { x: 240, y: 137, z: 0 }; private path: { a: { x: number; y: number }; b: { x: number; y: number }; h: number; d: number; from: number }[] = [];
   private seg = -1; private st = 0; private t = 0; private net = 0; private goal = false; private done: (() => void) | null = null; private spark: { x: number; y: number; vx: number; vy: number; l: number; c: string }[] = [];
+  /** Prévenu à chaque contact : passe, tir, filet ou arrêt. */
+  onHit: (kind: 'passe' | 'tir' | 'filet' | 'arret', k: number) => void = () => { /* muet par défaut */ };
   flash = 0; cheer = 0; private kit: { shirt: string; trim: string; shorts: string };
   constructor(squad: string[], private oppColor: string) {
     this.kit = far(oppColor, '#3f8fe8') < 130 ? { shirt: '#fff4d6', trim: '#3f8fe8', shorts: '#26429c' } : { shirt: '#3f8fe8', trim: '#fff4d6', shorts: '#fff4d6' };
@@ -92,11 +94,11 @@ export class Pitch {
   private next() {
     this.seg++; this.st = 0;
     if (this.seg < this.path.length) {
-      const p = this.path[this.seg], a = this.ours[p.from]; if (a) { a.pose = 'kick'; a.poseT = 200; }
+      const p = this.path[this.seg], a = this.ours[p.from]; if (a) { a.pose = 'kick'; a.poseT = 200; } this.onHit(this.seg === this.path.length - 1 ? 'tir' : 'passe', this.seg);
       if (this.seg === this.path.length - 1) { const gk = this.opp[0]; gk.pose = 'plonge'; gk.poseT = 1100; gk.ty = this.goal ? 2 * GY - p.b.y : p.b.y; gk.tx = 452; }
       return;
     }
-    const f = this.done, last = this.path[this.path.length - 1]; this.done = null; this.ball.z = 0;
+    const f = this.done, last = this.path[this.path.length - 1]; this.done = null; this.ball.z = 0; this.onHit(this.goal ? 'filet' : 'arret', 0);
     if (this.goal) { this.net = 1; this.flash = .7; this.cheer = 1; this.ours.forEach(a => { a.pose = 'joie'; a.poseT = 1600; }); const s = this.ours[last.from]; this.ours.forEach(a => { if (a !== s && a !== this.ours[0]) { a.tx = s.tx + (Math.random() - .5) * 60; a.ty = s.ty + (Math.random() - .5) * 46; } }); }
     for (let i = 0; i < (this.goal ? 46 : 14); i++) this.spark.push({ x: last.b.x, y: last.b.y, vx: -Math.random() * (this.goal ? 5 : 2.4), vy: (Math.random() - .6) * 5, l: 500 + Math.random() * 600, c: ['#ffc93c', '#fff4d6', '#f0523d', '#4aa8ff'][i % 4] });
     if (!this.goal) { this.path = []; this.ball.x = 448; }
