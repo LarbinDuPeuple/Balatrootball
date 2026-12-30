@@ -1,235 +1,215 @@
-// Mercato entre deux matchs : joueurs, mouvements, staff, consignes, entraînement et effectif.
+// Mercato entre deux matchs : boutique, boosters, mouvements et effectif.
 import Phaser from 'phaser';
 import {
-  stageOf, RULES, STAFF, STAFF_SLOTS, ITEMS, MOVES, PLAYERS, PACKS, packContent, sellStaffValue, staffCost, hasStaff, makeOffer, rerollCost, sellValue, addMove, removeMove, movePrice, wageTotal, MOVE_SLOTS,
+  stageOf, seasonLength, RULES, STAFF, STAFF_SLOTS, MOVES, PLAYERS, PACKS, MAX_SQUAD, MIN_SQUAD, money, packContent, sellStaffValue, sellStaff, sellPlayer, staffCost, hasStaff, makeOffer, rerollCost, sellValue,
+  addMove, removeMove, movePrice, wageTotal, MOVE_SLOTS, shortName,
 } from '../game/logic.js';
 import { S } from '../game/state';
 import { saveRun } from '../game/save';
-import { W, C, txt, big, panel, Button, backdrop, crt, modal, floatText, fmt, dec } from '../ui/theme';
-import { CardView, shortName, cardTip } from '../ui/Card';
+import { W, C, shade, txt, big, panel, notchG, tag, fit, Button, modal, floatText, fmt, dec } from '../ui/theme';
+import { setupCamera } from '../ui/screen';
+import { backdrop, burst, crt } from '../ui/backdrop';
+import { CardView, cardTip } from '../ui/Card';
 import { tip, hideTip, wasLongPress } from '../ui/Tooltip';
-import { moveBadge, staffBadge, itemBadge, moveTip, staffTip, itemTip, STAFF_TIER_COLOR, STAFF_TIER_NAME } from '../ui/icons';
-import { Tile, moveTile, TIER_COLOR } from '../ui/tiles';
+import { moveIcon, staffIcon, itemIcon, moveTip, staffTip, itemTip, portraitTex, TIER_COLOR } from '../ui/icons';
+import { Tile, formula, itemTile, moveTile, packArt, staffTile } from '../ui/tiles';
 
-const SB_X = 16, SB_W = 280, RX = 312;
+const SB_X = 16, SB_W = 280, IN = SB_X + 14, RX = 312;
+const PACK_COL: Record<string, number> = { joueurs: C.red, entrainement: 0xe09a1c, consignes: 0x2f86dd };
+const POS = ['GAR', 'DEF', 'MIL', 'ATT'];
 
 export class MercatoScene extends Phaser.Scene {
   root!: Phaser.GameObjects.Container;
-  cards: CardView[] = [];
   constructor() { super('mercato'); }
 
   create() {
-    if ((S as any).makeOffer) { makeOffer(S.G); (S as any).makeOffer = false; }
-    backdrop(this, 0x2a2040);
-    this.cameras.main.fadeIn(250, 13, 15, 24);
+    setupCamera(this);
+    backdrop(this, 'mercato');
+    this.cameras.main.fadeIn(250, 11, 13, 26);
     this.root = this.add.container(0, 0);
     this.render();
     crt(this);
+    // booster payé mais pas encore choisi (page rechargée) : on le rouvre
+    if (S.G.pendingPack) this.openPack(S.G.pendingPack.kind, S.G.pendingPack.content);
   }
 
   buy(cost: number, fn: () => void, x: number, y: number) {
     const G = S.G;
     if (G.budget < cost) return;
-    G.budget = Math.round((G.budget - cost) * 10) / 10;
-    fn();
-    floatText(this, x, y, '-' + fmt(cost), C.red, 14);
+    G.budget = money(G.budget - cost); fn();
     this.render();
+    floatText(this, x, y, '-' + fmt(cost), C.red, 20); burst(this, x, y, [C.gold, C.cream], 22);
   }
 
   render() {
     const G = S.G, s = stageOf(G), R = this.root;
     saveRun(G, 'mercato');
-    R.removeAll(true); this.cards = []; hideTip(this);
+    this.tweens.killTweensOf(R.list); R.removeAll(true); hideTip(this);
     const add = <T extends Phaser.GameObjects.GameObject>(o: T) => { R.add(o); return o; };
+    const mid = SB_X + SB_W / 2;
     // ----- barre latérale
-    add(panel(this, SB_X, 16, SB_W, 70, C.gold, C.edge));
-    add(big(this, SB_X + SB_W / 2, 51, 'MERCATO', 20, C.ink).setOrigin(0.5));
-    add(panel(this, SB_X, 98, SB_W, 112));
-    add(txt(this, SB_X + 14, 106, 'BUDGET', 13, C.muted));
-    add(big(this, SB_X + 14, 128, fmt(G.budget), 20, G.budget < 0 ? C.red : C.green));
-    add(txt(this, SB_X + 14, 162, 'MASSE SALARIALE', 13, C.muted));
-    add(txt(this, SB_X + 14, 180, `${fmt(wageTotal(G))} par match · ${G.squad.length}/18 joueurs`, 15));
-    add(panel(this, SB_X, 222, SB_W, 132));
-    add(txt(this, SB_X + 14, 230, 'PROCHAIN MATCH', 13, C.muted));
-    add(txt(this, SB_X + 14, 250, `${s.comp} · ${s.label}`, 16, C.cream, { wordWrap: { width: SB_W - 28 } }));
-    add(txt(this, SB_X + 14, 276, `Mur ${s.wall} · l'adversaire annonce ${s.opp} but${s.opp > 1 ? 's' : ''}`, 14, C.cream2, { wordWrap: { width: SB_W - 28 } }));
-    add(txt(this, SB_X + 14, 318, s.coach ? `Boss : ${(RULES as any)[s.coach].club}` : s.boss ? 'Match spécial avec une règle surprise' : `Match ${G.stage + 1} sur 9`, 14, s.boss ? C.red : C.muted));
-    add(panel(this, SB_X, 366, SB_W, 130));
-    add(txt(this, SB_X + 14, 374, `TES ENTRAÎNEURS (${G.staff.length}/${STAFF_SLOTS})`, 13, C.muted));
+    add(panel(this, SB_X, 16, SB_W, 66, C.gold, 0xfff0a8)); add(big(this, mid, 48, 'Mercato', 30, C.ink, { shadow: undefined }).setOrigin(0.5));
+    add(panel(this, SB_X, 94, SB_W, 102));
+    add(txt(this, IN, 101, 'BUDGET', 13, C.muted)); add(big(this, IN, 114, fmt(G.budget), 27, G.budget < 0 ? C.red : C.green));
+    add(txt(this, IN, 166, `Salaires ${fmt(wageTotal(G))} par match`, 15, C.cream2)); add(txt(this, SB_X + SB_W - 14, 166, `${G.squad.length}/${MAX_SQUAD}`, 15, C.sky).setOrigin(1, 0));
+    const boss = s.coach ? (RULES as any)[s.coach] : null;
+    add(panel(this, SB_X, 208, SB_W, 132, s.boss ? shade(C.red, -0.6) : C.panel, s.boss ? C.red : C.panel2)); add(tag(this, IN, 215, 'Prochain match', s.boss ? C.red : C.panel2));
+    add(txt(this, SB_X + SB_W - 14, 217, `${G.stage + 1}/${seasonLength(G)}`, 15, C.muted).setOrigin(1, 0));
+    add(fit(txt(this, IN, 241, boss ? boss.club : `${s.comp} · ${s.label}`, 19, C.cream), SB_W - 28));
+    add(txt(this, IN, 267, `Mur ${s.wall}`, 17, C.gold)); add(txt(this, SB_X + SB_W - 14, 267, `il annonce ${s.opp} but${s.opp > 1 ? 's' : ''}`, 15, C.cream2).setOrigin(1, 0));
+    add(txt(this, IN, 292, boss ? `${boss.name} : ${boss.desc}` : s.boss ? 'Match spécial, avec une règle surprise' : 'Match sans règle spéciale', 14, s.boss ? C.gold : C.muted, { wordWrap: { width: SB_W - 28 } }).setLineSpacing(-3));
+    add(panel(this, SB_X, 352, SB_W, 144)); add(tag(this, IN, 359, `Entraîneurs ${G.staff.length}/${STAFF_SLOTS}`));
     for (let i = 0; i < STAFF_SLOTS; i++) {
-      const k = G.staff[i], x = SB_X + 36 + i * 52;
-      if (!k) { const g = add(this.add.graphics()); g.lineStyle(2, C.panel2, 1).strokeRect(x - 21, 393, 42, 42); continue; }
-      const im = add(tip(this.add.image(x, 414, staffBadge(this, k, 44)), () => ({ ...staffTip(k), lines: [...staffTip(k).lines, 'Touche : revendre'] })));
-      im.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(im)) this.sellStaff(k); });
+      const k = G.staff[i], x = SB_X + 38 + i * 51;
+      if (!k) { add(notchG(this.add.graphics(), x - 22, 386, 44, 44, 5, C.edge, 0.6)); continue; }
+      const im = add(staffIcon(this, x, 408, k, 46));
+      tip(im, () => { const t = staffTip(k); return { ...t, lines: [...t.lines, 'Touche pour revendre'] }; });
+      im.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(im)) this.confirmStaff(k); });
     }
-    add(txt(this, SB_X + 14, 440, 'TES CONSIGNES', 13, C.muted));
-    if (!G.items.length) add(txt(this, SB_X + 120, 440, 'aucune', 14, C.muted));
-    G.items.forEach((k: string, i: number) => add(tip(this.add.image(SB_X + 30 + i * 40, 474, itemBadge(this, k, 32)), () => itemTip(k))));
+    add(txt(this, IN, 450, 'CONSIGNES', 13, C.muted));
+    if (!G.items.length) add(txt(this, IN + 96, 449, 'aucune', 15, C.muted));
+    G.items.forEach((k: string, i: number) => add(tip(itemIcon(this, SB_X + 134 + i * 48, 463, k, 42), () => itemTip(k))));
     const rc = rerollCost(G);
-    add(new Button(this, SB_X + SB_W / 2, 534, SB_W - 20, 46, `Relancer (${fmt(rc)})`, C.green, () => {
-      if (G.budget < rc) return; G.budget = Math.round((G.budget - rc) * 10) / 10; G.rerolls++; makeOffer(G, true); this.render();
-    })).setEnabled(G.budget >= rc);
-    add(new Button(this, SB_X + SB_W / 2, 594, SB_W - 20, 46, 'Ton effectif', C.sky, () => this.squad()));
-    const next = add(new Button(this, SB_X + SB_W / 2, 664, SB_W - 20, 56, 'Prochain match', C.gold, () => {
-      saveRun(G, 'match'); this.cameras.main.fadeOut(250, 13, 15, 24); this.time.delayedCall(260, () => this.scene.start('match'));
-    }, 20));
+    add(new Button(this, mid, 531, SB_W - 6, 44, `Relancer (${fmt(rc)})`, C.green, () => { if (G.budget < rc) return; G.budget = money(G.budget - rc); G.rerolls++; makeOffer(G, true); this.render(); }, 20)).setEnabled(G.budget >= rc);
+    add(new Button(this, mid, 589, SB_W - 6, 44, 'Ton effectif', C.sky, () => this.squad(), 20));
+    const next = add(new Button(this, mid, 656, SB_W - 6, 60, 'Prochain match', C.gold, () => {
+      next.kill(); saveRun(G, 'match'); this.cameras.main.fadeOut(250, 11, 13, 26); this.time.delayedCall(260, () => this.scene.start('match'));
+    }, 26));
     next.setEnabled(G.budget >= 0);
-    if (G.budget < 0) add(txt(this, SB_X + SB_W / 2, 698, 'Budget négatif : vends un joueur', 12, C.red).setOrigin(0.5, 0));
+    if (G.budget < 0) add(txt(this, mid, 696, 'Budget négatif : vends un joueur', 14, C.red).setOrigin(0.5, 0));
 
     // ----- boutique : 2 entraîneurs + 2 mouvements
-    add(panel(this, RX, 16, 952, 330));
-    add(txt(this, RX + 14, 24, 'BOUTIQUE', 13, C.muted));
-    add(txt(this, RX + 952 - 14, 24, 'Relancer change la boutique, pas les boosters', 12, C.muted).setOrigin(1, 0));
-    const cx = (i: number) => RX + 128 + i * 232, cy = 168;
+    add(panel(this, RX, 16, 952, 338)); add(tag(this, RX + 14, 23, 'Boutique'));
+    const cx = (i: number) => RX + 124 + i * 235, cy = 172, tw = 196, th = 250, full = (n: boolean, s2: string) => n ? s2 : null;
+    const noStaff = full(G.staff.length >= STAFF_SLOTS, '5 entraîneurs max'), noMove = full(G.moves.length >= MOVE_SLOTS, '6 mouvements max');
+    const sold = (x: number, label: string) => { add(notchG(this.add.graphics(), x - tw / 2, cy - th / 2 + 8, tw, th, 9, C.edge, 0.45)); add(big(this, x, cy + 6, label, 24, C.green).setOrigin(0.5).setAngle(-8)); };
     G.offer.staff.forEach((k: string | null, i: number) => {
-      const x = cx(i);
-      if (!k) { add(txt(this, x, cy, 'Signé', 18, C.green).setOrigin(0.5)); return; }
-      const st = (STAFF as any)[k], col = STAFF_TIER_COLOR[st.tier], cost = staffCost(G, k);
-      const card = add(new Tile(this, x, cy, 180, 236, st.role + ' · ' + STAFF_TIER_NAME[st.tier].toLowerCase(), st.name, '', '', col));
-      add(this.add.image(x + 4, cy + 30, staffBadge(this, k, 92)));
-      tip(card, () => staffTip(k, false, cost));
-      add(new Button(this, x, 312, 150, 36, fmt(cost), C.gold, () => this.buy(cost, () => { G.staff.push(k); G.offer.staff[i] = null; }, x, 280), 16))
-        .setEnabled(G.budget >= cost && G.staff.length < STAFF_SLOTS);
+      const x = cx(i); if (!k) return sold(x, 'Signé !');
+      const cost = staffCost(G, k); tip(add(staffTile(this, x, cy + 6, tw, th, k)), () => staffTip(k, false, cost));
+      add(new Button(this, x, 326, 170, 36, noStaff || fmt(cost), C.gold, () => this.buy(cost, () => { G.staff.push(k); G.offer.staff[i] = null; }, x, 230), noStaff ? 15 : 20)).setEnabled(G.budget >= cost && !noStaff);
     });
     G.offer.moves.forEach((o: any, i: number) => {
-      const x = cx(2 + i);
-      if (!o) { add(txt(this, x, cy, 'Acheté', 18, C.green).setOrigin(0.5)); return; }
-      const cost = movePrice(o.k, o.lv);
-      const mt = add(moveTile(this, x, cy, 180, 236, o.k, o.lv, true));
-      add(this.add.image(x, cy + 14, moveBadge(this, o.k, 64)));
-      tip(mt, () => moveTip(o.k, o.lv));
-      add(new Button(this, x, 312, 150, 36, fmt(cost), C.gold, () => this.buy(cost, () => { addMove(G, o.k, o.lv); G.offer.moves[i] = null; }, x, 280), 16))
-        .setEnabled(G.budget >= cost && G.moves.length < MOVE_SLOTS);
+      const x = cx(2 + i); if (!o) return sold(x, 'Acheté !');
+      const cost = movePrice(o.k, o.lv); tip(add(moveTile(this, x, cy + 6, tw, th, o.k, o.lv)), () => moveTip(o.k, o.lv));
+      add(new Button(this, x, 326, 170, 36, noMove || fmt(cost), C.gold, () => this.buy(cost, () => { addMove(G, o.k, o.lv); G.offer.moves[i] = null; }, x, 230), noMove ? 15 : 20)).setEnabled(G.budget >= cost && !noMove);
     });
-    if (G.staff.length >= STAFF_SLOTS) add(txt(this, cx(0) + 116, 340, '5 entraîneurs max : revends-en un (touche son portrait à gauche)', 12, C.red).setOrigin(0.5, 1));
-    if (G.moves.length >= MOVE_SLOTS) add(txt(this, cx(2) + 116, 340, '6 mouvements max : retires-en un en bas', 12, C.red).setOrigin(0.5, 1));
 
     // ----- boosters
-    add(panel(this, RX, 358, 952, 244));
-    add(txt(this, RX + 14, 366, 'BOOSTERS', 13, C.muted));
-    const PACK_COL: Record<string, number> = { joueurs: C.red, entrainement: C.gold, consignes: C.sky };
+    add(panel(this, RX, 366, 952, 232)); add(tag(this, RX + 14, 373, 'Boosters'));
     Object.keys(PACKS).forEach((kind, i) => {
-      const pk = (PACKS as any)[kind], x = RX + 90 + i * 316, y = 466, price = pk.price(G);
-      const sold = G.offer.packs[kind];
-      const full = kind === 'joueurs' ? G.squad.length >= 18 : kind === 'consignes' ? G.items.length >= 3 : false;
-      const pc = add(this.add.container(x, y));
-      const g = this.add.graphics();
-      g.fillStyle(C.edge, 1).fillRect(-58, -78, 116, 156); g.fillStyle(sold ? C.panel2 : PACK_COL[kind], 1).fillRect(-55, -75, 110, 150);
-      g.fillStyle(sold ? C.panel : C.cream, 1).fillRect(-55, -16, 110, 32);
-      g.fillStyle(0xffffff, sold ? 0 : 0.25).fillRect(-55, -75, 110, 6);
-      pc.add([g, big(this, 0, 1, pk.name.toUpperCase(), 8, sold ? C.muted : C.ink).setOrigin(0.5)]);
-      if (!sold) this.tweens.add({ targets: pc, y: y - 5, duration: 900 + i * 120, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      pc.setSize(116, 156);
+      const pk = (PACKS as any)[kind], x = RX + 88 + i * 316, y = 494, price = pk.price(G), used = G.offer.packs[kind];
+      const why = used ? 'Ouvert' : kind === 'joueurs' && G.squad.length >= MAX_SQUAD ? 'Effectif plein' : kind === 'consignes' && G.items.length >= 3 ? '3 consignes max' : null;
+      const pc = add(packArt(this, x, y, 122, 172, pk.name, PACK_COL[kind], used ? [] : this.packFace(kind, 1), used));
+      if (!used) this.tweens.add({ targets: pc, y: y - 5, angle: { from: -1, to: 1.2 }, duration: 1100 + i * 140, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
+      add(txt(this, x + 76, y - 66, pk.desc, 16, used ? C.muted : C.cream2, { wordWrap: { width: 146 } }).setLineSpacing(-3));
+      const open = () => { if (G.budget < price || why) return; G.budget = money(G.budget - price); G.offer.packs[kind] = true; G.pendingPack = { kind, content: packContent(G, kind) }; this.render(); this.openPack(kind, G.pendingPack.content); };
+      const b = add(new Button(this, x + 146, y + 56, 138, 42, why || fmt(price), C.gold, open, why ? 15 : 20)); b.setEnabled(!why && G.budget >= price);
       tip(pc, () => ({ title: 'Booster ' + pk.name, lines: [pk.desc, `Prix : ${fmt(price)}`, 'Un seul achat par mercato'], accent: PACK_COL[kind] }));
-      add(txt(this, x + 74, y - 60, pk.desc, 15, sold ? C.muted : C.cream2, { wordWrap: { width: 140 } }));
-      const b = add(new Button(this, x + 145, y + 50, 130, 40, sold ? 'Ouvert' : fmt(price), C.gold, () => {
-        if (G.budget < price) return;
-        G.budget = Math.round((G.budget - price) * 10) / 10; G.offer.packs[kind] = true;
-        this.render(); this.openPack(kind);
-      }, 16));
-      b.setEnabled(!sold && !full && G.budget >= price);
+      if (b.enabled) pc.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(pc)) open(); });
     });
 
     // ----- mes mouvements
-    add(panel(this, RX, 612, 952, 92));
-    add(txt(this, RX + 14, 618, `TES MOUVEMENTS (${G.moves.length}/6)`, 13, C.muted));
+    add(panel(this, RX, 610, 952, 94)); add(tag(this, RX + 14, 616, `Tes mouvements ${G.moves.length}/${MOVE_SLOTS}`));
     G.moves.forEach((k: string, i: number) => {
-      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, x = RX + 14 + i * 156, y = 640;
-      const g = add(this.add.graphics());
-      g.fillStyle(C.panel2, 1).fillRect(x, y, 148, 56); g.fillStyle(TIER_COLOR[mv.tier], 1).fillRect(x, y, 5, 56);
-      add(this.add.image(x + 32, y + 28, moveBadge(this, k, 42)));
-      add(big(this, x + 60, y + 20, `${mv.base + 10 * lv}`, 11, C.sky));
-      add(big(this, x + 60, y + 38, `×${dec(mv.prec + 0.5 * lv)}`, 11, C.red));
-      add(tip(this.add.rectangle(x, y, 118, 56, 0, 0).setOrigin(0), () => ({ ...moveTip(k, lv), lines: [...moveTip(k, lv).lines, 'Bouton × : retirer ce mouvement'] })));
-      if (G.moves.length > 1) {
-        const b = add(new Button(this, x + 134, y + 14, 22, 22, '×', C.red, () => { removeMove(G, k); this.render(); }, 14));
-        void b;
-      }
+      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, x = RX + 14 + i * 155, y = 641, col = TIER_COLOR[mv.tier];
+      add(notchG(notchG(this.add.graphics(), x, y, 148, 56, 6, shade(col, -0.3)), x + 2, y + 2, 144, 52, 5, shade(col, -0.68)));
+      add(moveIcon(this, x + 29, y + 28, k, 44)); add(txt(this, x + 55, y + 18, mv.name, 13, C.cream, { wordWrap: { width: 74 } }).setLineSpacing(-5).setOrigin(0, 0.5));
+      const f = add(formula(this, x + 55, y + 43, mv.base + 10 * lv, mv.prec + 0.5 * lv, 14)); if (f.getData('w') > 84) f.setScale(84 / f.getData('w'));
+      add(tip(this.add.rectangle(x, y, 122, 56, 0, 0).setOrigin(0), () => { const t = moveTip(k, lv); return { ...t, lines: [...t.lines, 'Bouton × : retirer ce mouvement'] }; }));
+      if (G.moves.length > 1) add(new Button(this, x + 135, y + 13, 20, 18, '×', C.red, () => this.confirmMove(k), 15));
     });
   }
 
-  /** Ouverture d'un booster : le paquet tremble, les 3 cartes se retournent, on en garde une. */
-  openPack(kind: string) {
-    const G = S.G, content: string[] = packContent(G, kind), pk = (PACKS as any)[kind];
-    const { layer, close } = modal(this, 900, 520);
-    layer.add(big(this, W / 2, 140, 'Booster ' + pk.name, 20).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 180, pk.desc + '. Reste appuyé pour le détail.', 17, C.cream2).setOrigin(0.5));
-    const packG = this.add.container(W / 2, 380);
-    const pg = this.add.graphics();
-    pg.fillStyle(C.edge, 1).fillRect(-83, -113, 166, 226); pg.fillStyle(kind === 'joueurs' ? C.red : kind === 'consignes' ? C.sky : C.gold, 1).fillRect(-80, -110, 160, 220);
-    pg.fillStyle(C.cream, 1).fillRect(-80, -20, 160, 40);
-    packG.add([pg, big(this, 0, 0, pk.name.toUpperCase(), 10, C.ink).setOrigin(0.5)]);
-    layer.add(packG);
+  /** Illustration d'une pochette. */
+  packFace(kind: string, k: number): Phaser.GameObjects.GameObject[] {
+    if (kind === 'joueurs') {
+      const star = this.add.image(0, -16 * k, portraitTex(this, 'j', ['kylian-mbappe', 'zinedine-zidane', 'lionel-messi', 'erling-haaland', 'ronaldinho'][S.G.stage % 5])).setDisplaySize(78 * k, 87 * k).setTint(0x1a1030);
+      return [notchG(this.add.graphics(), -42 * k, -62 * k, 84 * k, 93 * k, 6, C.gold), star, big(this, 0, -14 * k, '?', 34 * k, C.gold).setOrigin(0.5)];
+    }
+    if (kind === 'entrainement') return [moveIcon(this, -14 * k, -26 * k, S.G.moves[0], Math.round(56 * k)).setAngle(-9), moveIcon(this, 17 * k, -4 * k, S.G.moves[S.G.moves.length - 1], Math.round(56 * k)).setAngle(9)];
+    return [itemIcon(this, -17 * k, -30 * k, 'capitaine', Math.round(50 * k)).setAngle(-10), itemIcon(this, 18 * k, -22 * k, 'causerie', Math.round(50 * k)).setAngle(10), itemIcon(this, 0, 12 * k, 'remontada', Math.round(50 * k))];
+  }
+
+  /** Ouverture d'un booster : la pochette tremble et éclate, les cartes se retournent, on en garde une. */
+  openPack(kind: string, content: string[]) {
+    const G = S.G, pk = (PACKS as any)[kind], cx = W / 2, cy = 375;
+    const { layer, close } = modal(this, 940, 560, PACK_COL[kind]);
+    layer.add(big(this, cx, 120, 'Booster ' + pk.name, 28).setOrigin(0.5));
     // un seul choix par booster (deux consignes avec Eriksson), même avec un double appui
     let left = kind === 'consignes' && hasStaff(G, 'eriksson') && G.items.length <= 1 ? 2 : 1;
+    const sub = layer.add(txt(this, cx, 158, left === 2 ? 'Gardes-en deux. Reste appuyé pour le détail.' : 'Gardes-en une. Reste appuyé pour le détail.', 17, C.cream2).setOrigin(0.5));
+    void sub;
+    const finish = () => { delete G.pendingPack; hideTip(this); close(); this.time.delayedCall(140, () => this.render()); };
     const picked: string[] = [];
     const take = (id: string) => {
       if (kind === 'joueurs' && !G.squad.includes(id)) { G.squad.push(id); G.signed = (G.signed || 0) + 1; }
       if (kind === 'entrainement') G.levels[id] = (G.levels[id] || 0) + (hasStaff(G, 'hitzfeld') ? 2 : 1);
       if (kind === 'consignes') G.items.push(id);
-      if (left > 0) return;
-      hideTip(this); close(); this.time.delayedCall(140, () => this.render());
+      if (left > 0) { G.pendingPack = null; saveRun(G, 'mercato'); } else finish();
     };
+    const pack = packArt(this, cx, cy, 190, 268, pk.name, PACK_COL[kind], this.packFace(kind, 1.55));
+    layer.add(pack); pack.setScale(0.6);
+    this.tweens.add({ targets: pack, scale: 1, duration: 220, ease: 'Back.out' });
     this.tweens.add({
-      targets: packG, angle: { from: -5, to: 5 }, duration: 60, yoyo: true, repeat: 7, onComplete: () => {
-        this.cameras.main.flash(220, 255, 240, 200); this.cameras.main.shake(120, 0.004);
-        packG.destroy();
+      targets: pack, angle: { from: -5, to: 5 }, duration: 60, delay: 260, yoyo: true, repeat: 7, onComplete: () => {
+        this.cameras.main.flash(220, 255, 240, 200); this.cameras.main.shake(140, 0.006);
+        burst(this, cx, cy, [PACK_COL[kind], C.gold, C.cream], 120);
+        pack.destroy();
+        const cardW = kind === 'joueurs' ? 1.35 : 1;
         content.forEach((id, i) => {
-          const x = W / 2 - (content.length - 1) * 120 + i * 240, y = 380;
+          const x = cx - (content.length - 1) * 125 + i * 250, y = cy;
           let obj: any;
           if (kind === 'joueurs') { obj = new CardView(this, x, y, id); obj.sway = false; tip(obj, () => cardTip(id)); }
           else if (kind === 'entrainement') {
-            const lv = G.levels[id] || 0, mv = (MOVES as any)[id];
-            const up = hasStaff(G, 'hitzfeld') ? 2 : 1;
-            obj = new Tile(this, x, y, 180, 230, 'Séance', mv.name, '', `niv. ${lv + 1} → ${lv + 1 + up}`, C.gold);
-            obj.add(this.add.image(0, 10, moveBadge(this, id, 64)));
-            tip(obj, () => ({ title: 'Entraînement : ' + mv.name, lines: [`${mv.base + 10 * lv} × ${dec(mv.prec + 0.5 * lv)} devient ${mv.base + 10 * (lv + 1)} × ${dec(mv.prec + 0.5 * (lv + 1))}`], accent: C.gold }));
-          } else {
-            const it = (ITEMS as any)[id];
-            obj = new Tile(this, x, y, 180, 230, 'Consigne', it.name, '', '', C.sky);
-            obj.add(this.add.image(0, 20, itemBadge(this, id, 64)));
-            tip(obj, () => itemTip(id));
+            const lv = G.levels[id] || 0, mv = (MOVES as any)[id], up = hasStaff(G, 'hitzfeld') ? 2 : 1;
+            obj = new Tile(this, x, y, 210, 266, `Niveau ${lv + 1} vers ${lv + 1 + up}`, mv.name, C.gold);
+            const a = formula(this, 0, 32, mv.base + 10 * lv, mv.prec + 0.5 * lv, 14), b = formula(this, 0, 64, mv.base + 10 * (lv + up), mv.prec + 0.5 * (lv + up), 20);
+            a.x = -a.getData('w') / 2; b.x = -b.getData('w') / 2; a.setAlpha(0.7); obj.add([moveIcon(this, 0, -46, id, 96), a, b]);
+            tip(obj, () => ({ title: 'Entraînement : ' + mv.name, lines: [mv.desc, `${mv.base + 10 * lv} × ${dec(mv.prec + 0.5 * lv)} devient ${mv.base + 10 * (lv + up)} × ${dec(mv.prec + 0.5 * (lv + up))}`], accent: C.gold }));
+          } else { obj = itemTile(this, x, y, 210, 266, id); tip(obj, () => itemTip(id)); }
+          const star = kind === 'joueurs' && (PLAYERS as any)[id].star;
+          if (star) {
+            // une star : rayons dorés derrière la carte
+            const ray = this.add.image(x, y, 'lueur').setTint(C.gold).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(420, 520).setAlpha(0); layer.add(ray);
+            this.tweens.add({ targets: ray, alpha: 0.85, duration: 300, delay: 200 + i * 160, onComplete: () => { if (ray.active) this.tweens.add({ targets: ray, alpha: 0.45, duration: 700, yoyo: true, repeat: -1 }); burst(this, x, y, [C.gold, C.cream], 90); } });
           }
-          layer.add(obj); obj.setScale(0, 1);
-          this.tweens.add({ targets: obj, scaleX: 1, duration: 240, delay: i * 160, ease: 'Back.out' });
+          layer.add(obj); obj.setScale(0, cardW);
+          this.tweens.add({ targets: obj, scaleX: cardW, duration: 260, delay: i * 160, ease: 'Back.out' });
           obj.setInteractive({ useHandCursor: true });
-          obj.on('pointerup', () => { if (wasLongPress(obj) || left <= 0 || picked.includes(id)) return; left--; picked.push(id); this.tweens.add({ targets: obj, y: y - 30, scale: 1.1, duration: 150, onComplete: () => take(id) }); });
+          obj.on('pointerover', () => { if (!picked.includes(id) && left > 0) this.tweens.add({ targets: obj, y: y - 8, duration: 90 }); });
+          obj.on('pointerout', () => { if (!picked.includes(id)) this.tweens.add({ targets: obj, y, duration: 90 }); });
+          obj.on('pointerup', () => { if (wasLongPress(obj) || left <= 0 || picked.includes(id)) return; left--; picked.push(id); this.tweens.killTweensOf(obj); this.tweens.add({ targets: obj, y: y - 30, scaleX: cardW * 1.08, scaleY: cardW * 1.08, duration: 170, onComplete: () => take(id) }); });
         });
-        layer.add(new Button(this, W / 2, 600, 220, 40, left === 2 ? 'Terminer' : 'Ne rien prendre', C.panel2, () => { hideTip(this); close(); this.time.delayedCall(140, () => this.render()); }, 15));
+        layer.add(new Button(this, cx, 604, 240, 42, left === 2 ? 'Terminer' : 'Ne rien prendre', C.panel2, finish, 18));
       },
     });
   }
 
-  sellStaff(k: string) {
-    const G = S.G, st = (STAFF as any)[k], v = sellStaffValue(k);
-    const { layer, close } = modal(this, 520, 260);
-    layer.add(this.add.image(W / 2, 290, staffBadge(this, k, 72)));
-    layer.add(txt(this, W / 2, 340, `Revendre ${st.name} pour ${fmt(v)} ?`, 18).setOrigin(0.5));
-    layer.add(new Button(this, W / 2 - 110, 400, 190, 44, 'Revendre', C.red, () => {
-      G.staff.splice(G.staff.indexOf(k), 1); G.budget = Math.round((G.budget + v) * 10) / 10; close(); this.time.delayedCall(140, () => this.render());
-    }, 16));
-    layer.add(new Button(this, W / 2 + 110, 400, 190, 44, 'Garder', C.gold, () => close(), 16));
+  /** Demande avant une perte : rien ne part sur un appui malheureux. */
+  ask(question: string, yes: string, icon: Phaser.GameObjects.GameObject, fn: () => void) {
+    hideTip(this);
+    const { layer, close } = modal(this, 540, 270, C.red);
+    layer.add([icon, fit(txt(this, W / 2, 354, question, 20).setOrigin(0.5), 500),
+      new Button(this, W / 2 - 115, 424, 200, 46, yes, C.red, () => { fn(); close(); this.time.delayedCall(140, () => this.render()); }, 20), new Button(this, W / 2 + 115, 424, 200, 46, 'Garder', C.gold, close, 20)]);
   }
+  confirmStaff(k: string) { this.ask(`Revendre ${(STAFF as any)[k].name} pour ${fmt(sellStaffValue(k))} ?`, 'Revendre', staffIcon(this, W / 2, 284, k, 88), () => sellStaff(S.G, k)); }
+  confirmMove(k: string) { const lv = S.G.levels[k] || 0; this.ask(`Retirer ${(MOVES as any)[k].name}${lv ? ` (niveau ${lv + 1})` : ''} pour de bon ?`, 'Retirer', moveIcon(this, W / 2, 284, k, 80), () => removeMove(S.G, k)); }
 
   squad() {
-    const G = S.G;
-    const { layer, close } = modal(this, 1220, 660);
-    layer.add(big(this, W / 2, 62, `TON EFFECTIF (${G.squad.length}/18)`, 16).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 86, 'Vendre rapporte la moitié du prix, plus 1 M€ par but marqué cette saison. Minimum 8 joueurs.', 14, C.muted).setOrigin(0.5));
-    const order = 'GDMA';
-    const ids = G.squad.slice().sort((a: string, b: string) => order.indexOf((PLAYERS as any)[a].pos[0]) - order.indexOf((PLAYERS as any)[b].pos[0]) || (PLAYERS as any)[b].r - (PLAYERS as any)[a].r);
+    const G = S.G, { layer, close } = modal(this, 1236, 690, C.sky), P = PLAYERS as any;
+    layer.add(big(this, W / 2, 46, `Ton effectif ${G.squad.length}/${MAX_SQUAD}`, 24).setOrigin(0.5));
+    layer.add(txt(this, W / 2, 78, `Vendre rapporte la moitié du prix, plus 1 M€ par but marqué cette saison. Minimum ${MIN_SQUAD} joueurs.`, 15, C.muted).setOrigin(0.5));
+    const ids = G.squad.slice().sort((a: string, b: string) => POS.indexOf(P[a].pos) - POS.indexOf(P[b].pos) || P[b].f - P[a].f);
     ids.forEach((id: string, i: number) => {
-      const col = i % 9, row = Math.floor(i / 9), x = 100 + col * 135, y = 200 + row * 250;
-      const cv = new CardView(this, x, y, id); cv.setScale(0.7); cv.sway = false; layer.add(cv); tip(cv, () => cardTip(id));
-      const goals = G.goals[id] || 0;
-      if (goals) layer.add(txt(this, x, y + 70, `${goals} but${goals > 1 ? 's' : ''}`, 13, C.gold).setOrigin(0.5));
-      const sell = new Button(this, x, y + 100, 120, 30, 'Vendre ' + fmt(sellValue(G, id)), C.red, () => {
-        G.budget = Math.round((G.budget + sellValue(G, id)) * 10) / 10; G.squad.splice(G.squad.indexOf(id), 1);
+      const x = 100 + (i % 9) * 135, y = 196 + Math.floor(i / 9) * 264, goals = G.goals[id] || 0;
+      const cv = new CardView(this, x, y, id); cv.setScale(0.98); cv.sway = false; layer.add(cv); tip(cv, () => cardTip(id));
+      if (goals) { const g = notchG(notchG(this.add.graphics(), x + 14, y - 66, 46, 26, 5, C.edge), x + 16, y - 64, 42, 22, 4, C.gold); layer.add([g, txt(this, x + 37, y - 53, `${goals} but${goals > 1 ? 's' : ''}`, 13, C.ink).setOrigin(0.5)]); }
+      layer.add(new Button(this, x, y + 112, 118, 28, 'Vendre ' + fmt(sellValue(G, id)), C.red, () => {
+        if (!sellPlayer(G, id)) return;
         close(); this.render(); this.time.delayedCall(140, () => this.squad());
-        floatText(this, x, y, `${shortName((PLAYERS as any)[id])} vendu`, C.green, 12);
-      }, 12);
-      sell.setEnabled(G.squad.length > 8); layer.add(sell);
+        floatText(this, x, y, `${shortName(P[id])} vendu`, C.green, 18);
+      }, 15).setEnabled(G.squad.length > MIN_SQUAD));
     });
-    layer.add(new Button(this, W / 2, 668, 200, 44, 'Fermer', C.gold, () => { close(); this.render(); }, 18));
+    layer.add(new Button(this, W / 2 + 580, 46, 44, 40, '×', C.red, () => { hideTip(this); close(); }, 24));
   }
 }

@@ -1,92 +1,128 @@
-// Carte joueur façon vignette rétro, avec balancement, survol et reflets pour les raretés hautes.
+// Carte joueur : tout le décor fixe est peint une seule fois dans une texture, les reflets et la fatigue sont animés par-dessus.
 import Phaser from 'phaser';
-import { PLAYERS, CLUBS } from '../game/logic.js';
-import { portraitKey, flagKey } from '../game/art';
-import { C, txt, big, fmt } from './theme';
-import { styleBadge, STYLE_DESC } from './icons';
+import { PLAYERS, CLUBS, shortName } from '../game/logic.js';
+import { portraitTex, paintBadge, paintStar, STYLE_COLOR, STYLE_DESC } from './icons';
+import { drawStyle } from '../art/icons';
+import { drawFlag } from '../art/flags';
+import { POS_BG } from '../art/kits';
+import { lum } from '../art/portrait';
+import { notch, tex, type Ctx } from '../art/canvas';
+import { C, FONT, fmt, hex } from './theme';
 import type { TipContent } from './Tooltip';
 
-/** Symbole du pouvoir de star : étoile dorée pixel. */
-export function starBadge(scene: Phaser.Scene) {
-  const key = 'starBadge';
-  if (scene.textures.exists(key)) return key;
-  const rows = ['.....#.....', '....#o#....', '....#o#....', '####ooo####', '#ooooooooo#', '.#ooooooo#.', '..#ooooo#..', '..#oo#oo#..', '.#oo#.#oo#.', '.###...###.'];
-  const sz = 3, t = scene.textures.createCanvas(key, rows[0].length * sz + 2, rows.length * sz + 2)!, ctx = t.getContext();
-  rows.forEach((r, y) => [...r].forEach((ch, x) => {
-    if (ch === '.') return;
-    ctx.fillStyle = ch === '#' ? '#1a1410' : '#f4c34f'; ctx.fillRect(1 + x * sz, 1 + y * sz, sz, sz);
-  }));
-  t.refresh(); return key;
+export { shortName };
+export const CARD_W = 120, CARD_H = 180;
+const PAD = 8; // marge de la texture autour de la carte (contour et ombre)
+
+export type Rarity = 'bronze' | 'argent' | 'or' | 'star' | 'legende';
+/** Les classiques vont du bronze à l'or selon leur force ; les stars ont leur propre cadre. */
+export function rarity(p: any): Rarity { return p.star ? (p.f >= 88 ? 'legende' : 'star') : p.f >= 65 ? 'or' : p.f >= 35 ? 'argent' : 'bronze'; }
+// cadre : clair, moyen, sombre
+const FRAME: Record<Rarity, [string, string, string]> = {
+  bronze: ['#e8ae7c', '#b9744a', '#7c4630'], argent: ['#f2f7ff', '#aebcd2', '#6b7a98'], or: ['#fff0a8', '#f0b832', '#a86c14'],
+  star: ['#d9c2ff', '#9460ee', '#4c2a9c'], legende: ['#fff2b8', '#2a2138', '#120c1c'],
+};
+const ACCENT: Record<Rarity, number> = { bronze: C.bronze, argent: C.silver, or: C.goldcard, star: C.purple, legende: C.gold };
+
+function text(c: Ctx, s: string, x: number, y: number, px: number, fill: string, maxW: number, align: CanvasTextAlign = 'left', stroke?: string, sw = 4) {
+  c.font = `${px}px ${FONT}`; c.textAlign = align; c.textBaseline = 'alphabetic'; c.lineJoin = 'round';
+  const w = c.measureText(s).width, k = Math.min(1, maxW / w);
+  c.save(); c.translate(x, y); c.scale(k, Math.max(k, .82));
+  if (stroke) { c.strokeStyle = stroke; c.lineWidth = sw; c.strokeText(s, 0, 0); }
+  c.fillStyle = fill; c.fillText(s, 0, 0); c.restore();
 }
 
-export const CARD_W = 120, CARD_H = 180;
-
-export function rarity(r: number) { return r >= 92 ? 'legende' : r >= 88 ? 'or' : r >= 80 ? 'argent' : 'bronze'; }
-const FRAME: Record<string, number> = { bronze: C.bronze, argent: C.silver, or: C.goldcard, legende: C.purple };
-export function shortName(p: any) { const parts = p.name.split(' '); return parts.length === 1 ? p.name : parts.slice(1).join(' '); }
+function paintCard(scene: Phaser.Scene, c: Ctx, p: any) {
+  const w = CARD_W, h = CARD_H, r = rarity(p), [hi, mid, lo] = FRAME[r], ink = hex(C.edge);
+  c.translate(PAD, PAD);
+  notch(c, -1, 4, w + 6, h + 3, 9, 'rgba(8,4,20,.45)');
+  notch(c, -3, -3, w + 6, h + 6, 9, ink);
+  // cadre métallique en biais
+  const g = c.createLinearGradient(0, 0, w, h);
+  if (r === 'legende') [[0, hi], [.12, '#e0a92e'], [.3, mid], [.5, '#4a3a62'], [.7, mid], [.88, '#e0a92e'], [1, hi]].forEach(([o, k]) => g.addColorStop(o as number, k as string));
+  else [[0, hi], [.25, mid], [.48, hi], [.52, mid], [1, lo]].forEach(([o, k]) => g.addColorStop(o as number, k as string));
+  notch(c, 0, 0, w, h, 7, g);
+  // bandeau du club
+  const [a, b] = (CLUBS as any)[p.club] || ['#445566', '#f4f4f4'], light = lum(a) > .62;
+  c.fillStyle = ink; c.fillRect(5, 5, w - 10, 131);
+  c.fillStyle = a; c.fillRect(6, 6, w - 12, 15); c.fillStyle = b; c.fillRect(6, 19, w - 12, 2);
+  c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(6, 6, w - 12, 3);
+  c.fillStyle = ink; c.fillRect(7, 6.5, 19, 13); c.save(); c.translate(8, 7.5); c.scale(17 / 24, 11 / 16); drawFlag(c, p.nat); c.restore();
+  text(c, p.club.toUpperCase(), 30, 17.4, 13, light ? ink : '#fff8e6', w - 40);
+  // portrait (le bas des épaules est coupé)
+  c.imageSmoothingEnabled = false;
+  const src = scene.textures.get(portraitTex(scene, 'j', p.id)).getSourceImage() as HTMLCanvasElement;
+  c.drawImage(src, 0, 0, src.width, src.height * (113 / 121), 6, 22, 108, 113);
+  // cartouche du nom et des styles
+  c.fillStyle = ink; c.fillRect(5, 137, w - 10, 38);
+  const pc = POS_BG[p.pos];
+  c.fillStyle = r === 'legende' ? '#2a2138' : '#fff4d6'; c.fillRect(6, 138, w - 12, 36);
+  c.fillStyle = pc; c.fillRect(6, 138, 29, 17); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(6, 138, 29, 2);
+  text(c, p.pos, 20.5, 151.4, 14, '#1a1220', 27, 'center');
+  text(c, shortName(p).toUpperCase(), 39, 151.8, 15.5, r === 'legende' ? '#ffd766' : '#1a1220', w - 48);
+  c.fillStyle = r === 'legende' ? '#443658' : '#dccba0'; c.fillRect(6, 155, w - 12, 1);
+  p.styles.forEach((s: string, i: number) => { c.save(); c.translate(9 + i * 19, 157); paintBadge(c, 16, STYLE_COLOR[s], q => drawStyle(q, s)); c.restore(); });
+  // force, dans un écusson en bas à gauche du portrait
+  const strong = p.star || p.f >= 65, big = p.f >= 100;
+  const sh = (o: number) => new Path2D(`M${8 - o} ${97 - o} L${42 + o} ${97 - o} L${42 + o} ${119 + o * .4} Q${42 + o} ${129 + o} 25 ${135 + o * 1.4} Q${8 - o} ${129 + o} ${8 - o} ${119 + o * .4} Z`);
+  c.fillStyle = ink; c.fill(sh(2.5)); c.fillStyle = strong ? '#ffc93c' : p.f >= 35 ? '#d5e0f2' : '#e2a478'; c.fill(sh(0));
+  c.save(); c.clip(sh(0)); c.fillStyle = 'rgba(255,255,255,.45)'; c.fillRect(8, 97, 34, 4); c.fillStyle = 'rgba(80,30,10,.2)'; c.fill(new Path2D('M25 97 L42 97 L42 136 L25 136 Z')); c.restore();
+  text(c, String(p.f), 25, 122.5, big ? 22 : 26, '#1a1220', 33, 'center');
+  if (p.star) paintStar(c, 21, 36, 27);
+}
+export function cardTex(scene: Phaser.Scene, id: string) {
+  return tex(scene, 'carte_' + id, CARD_W + PAD * 2, CARD_H + PAD * 2, c => paintCard(scene, c, (PLAYERS as any)[id]));
+}
+/** Bandes irisées qui glissent sur les cartes rares. */
+function foilTex(scene: Phaser.Scene, holo: boolean) {
+  const key = holo ? 'foil_holo' : 'foil_or';
+  if (scene.textures.exists(key)) return key;
+  const n = 128, t = scene.textures.createCanvas(key, n, n)!, c = t.getContext(), img = c.createImageData(n, n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const u = ((x + y) % n) / n, i = (y * n + x) * 4, k = Phaser.Display.Color.HSVToRGB(u, .55, 1) as any;
+    const a = holo ? .5 + .5 * Math.sin(u * Math.PI * 6) : Math.max(0, 1 - Math.abs(u - .5) * 9);
+    img.data[i] = holo ? k.r : 255; img.data[i + 1] = holo ? k.g : 236; img.data[i + 2] = holo ? k.b : 170; img.data[i + 3] = a * 255;
+  }
+  c.putImageData(img, 0, 0); t.refresh();
+  return key;
+}
 
 export class CardView extends Phaser.GameObjects.Container {
   id: string; p: any; selected = false; homeX = 0; homeY = 0; phase = Math.random() * 6;
-  pips: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; sway = true; hovered = false;
+  pips: Phaser.GameObjects.Graphics; sway = true; hovered = false; private foil?: Phaser.GameObjects.TileSprite; private ring?: Phaser.GameObjects.Graphics;
   constructor(scene: Phaser.Scene, x: number, y: number, id: string) {
     super(scene, x, y);
-    this.id = id; const p = this.p = (PLAYERS as any)[id];
-    const rar = rarity(p.r), w = CARD_W, h = CARD_H, x0 = -w / 2, y0 = -h / 2;
-    const g = scene.add.graphics();
-    g.fillStyle(C.edge, 0.55).fillRect(x0 + 5, y0 + 7, w, h);
-    g.fillStyle(C.edge, 1).fillRect(x0 - 3, y0 - 3, w + 6, h + 6);
-    g.fillStyle(FRAME[rar], 1).fillRect(x0, y0, w, h);
-    g.fillStyle(rar === 'legende' ? 0xf7ecff : C.cream, 1).fillRect(x0 + 4, y0 + 4, w - 8, h - 8);
-    const club = (CLUBS as any)[p.club] || ['#456'];
-    const clubC = club[0] === '#f4f4f4' ? 0x3d3a48 : parseInt(club[0].slice(1), 16);
-    g.fillStyle(clubC, 1).fillRect(x0 + 6, y0 + 6, w - 12, 16);
-    g.fillStyle(C.edge, 1).fillRect(x0 + 8, y0 + 24, w - 16, w - 16);
-    this.glow = scene.add.graphics();
-    const head = txt(scene, x0 + 30, y0 + 7, p.club.toUpperCase(), 11, C.cream).setFixedSize(w - 38, 14);
-    const flag = scene.add.image(x0 + 18, y0 + 14, flagKey(scene, p.nat)).setScale(1.5);
-    const pic = scene.add.image(0, y0 + 25 + (w - 18) / 2, portraitKey(scene, id)).setDisplaySize(w - 18, w - 18);
-    const note = scene.add.graphics();
-    const nx = x0 + 22, ny = y0 + 24 + w - 38;
-    note.fillStyle(C.edge, 1).fillCircle(nx, ny, 17);
-    note.fillStyle(rar === 'or' || rar === 'legende' ? C.gold : C.green, 1).fillCircle(nx, ny, 14);
-    const noteT = big(scene, nx + 1, ny + 1, String(p.f), p.f >= 100 ? 8 : 11, C.ink).setOrigin(0.5);
-    const nm = txt(scene, x0 + 8, y0 + w + 10, `${p.pos} · ${shortName(p).toUpperCase()}`, 14, C.ink).setFixedSize(w - 14, 20);
-    const badges = p.styles.map((st: string, i: number) => scene.add.image(x0 + 16 + i * 20, y0 + h - 18, styleBadge(scene, st, 18)));
-    this.pips = scene.add.graphics();
-    this.add([g, this.glow, head, flag, pic, note, noteT, nm, ...badges, this.pips]);
-    if (p.star) this.add(scene.add.image(x0 + 22, y0 + 38, starBadge(scene)).setScale(1));
-    if (rar === 'legende' || rar === 'or') this.shine(rar === 'legende');
-    this.setSize(w, h);
-    scene.add.existing(this);
-  }
-  /** Reflet qui traverse la carte (or) ou halo arc-en-ciel (légende). */
-  shine(holo: boolean) {
-    const w = CARD_W, h = CARD_H;
-    const band = this.scene.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
-    band.fillStyle(0xffffff, holo ? 0.22 : 0.16);
-    band.fillPoints([new Phaser.Math.Vector2(-10, -h / 2), new Phaser.Math.Vector2(10, -h / 2), new Phaser.Math.Vector2(40, h / 2), new Phaser.Math.Vector2(20, h / 2)], true);
-    this.addAt(band, 2);
-    // le reflet reste dans la carte (pas de masque sur un conteneur)
-    band.x = -w / 2 + 10;
-    this.scene.tweens.add({ targets: band, x: w / 2 - 40, duration: 1400, delay: Math.random() * 2000, repeat: -1, repeatDelay: holo ? 900 : 2600, ease: 'Sine.inOut' });
-    if (holo) {
-      let t = 0; const hue = this.glow;
-      const fn = () => { if (!this.active) return; t += 0.02; hue.clear(); const c = Phaser.Display.Color.HSVToRGB((t % 1), 0.5, 1) as any; hue.lineStyle(3, c.color, 0.9).strokeRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2); };
-      const sc = this.scene; sc.events.on('update', fn); this.once('destroy', () => sc.events.off('update', fn));
+    this.id = id; const p = this.p = (PLAYERS as any)[id], r = rarity(p);
+    this.add(scene.add.image(0, 0, cardTex(scene, id)).setDisplaySize(CARD_W + PAD * 2, CARD_H + PAD * 2));
+    if (p.star || r === 'or') {
+      this.foil = scene.add.tileSprite(0, 0, CARD_W - 4, CARD_H - 4, foilTex(scene, p.star)).setBlendMode(Phaser.BlendModes.ADD).setAlpha(r === 'legende' ? 0.2 : p.star ? 0.15 : 0.26);
+      this.add(this.foil);
+      const fn = (t: number) => { this.foil!.tilePositionX = t * (p.star ? 0.02 : 0.045) + this.x * 0.5 + this.phase * 30; };
+      scene.events.on('update', fn); this.once('destroy', () => scene.events.off('update', fn));
     }
+    this.pips = scene.add.graphics();
+    this.add(this.pips);
+    this.setSize(CARD_W, CARD_H);
+    scene.add.existing(this);
   }
   setFatigue(used: number, limit: number) {
     const g = this.pips; g.clear();
-    const start = -CARD_W / 2 + 12 + this.p.styles.length * 20 + 6;
-    for (let i = 0; i < limit; i++) { const x = start + i * 11, y = CARD_H / 2 - 22; g.fillStyle(C.edge, 1).fillRect(x - 1, y - 1, 9, 9); g.fillStyle(i < used ? C.red : C.green, 1).fillRect(x, y, 7, 7); }
+    for (let i = 0; i < limit; i++) { const x = CARD_W / 2 - 18 - i * 11, y = CARD_H / 2 - 20; g.fillStyle(C.edge, 1).fillRect(x - 1.5, y - 1.5, 10, 13); g.fillStyle(i < limit - used ? C.green : C.red, 1).fillRect(x, y, 7, 10); g.fillStyle(0xffffff, 0.4).fillRect(x, y, 7, 2); }
+  }
+  /** Contour lumineux de la carte choisie. */
+  setSelected(v: boolean) {
+    if (this.selected === v) return; this.selected = v;
+    if (v && !this.ring) { this.ring = this.scene.add.graphics(); this.ring.lineStyle(4, C.gold, 1).strokeRect(-CARD_W / 2 - 4, -CARD_H / 2 - 4, CARD_W + 8, CARD_H + 8); this.ring.lineStyle(8, C.gold, 0.25).strokeRect(-CARD_W / 2 - 9, -CARD_H / 2 - 9, CARD_W + 18, CARD_H + 18); this.addAt(this.ring, 0); }
+    this.ring?.setVisible(v);
   }
   setHome(x: number, y: number, rot = 0) { this.homeX = x; this.homeY = y; this.setData('rot', rot); }
   tick(t: number) {
     if (!this.sway) return;
-    const lift = this.selected ? -34 : this.hovered ? -10 : 0;
-    this.x += (this.homeX - this.x) * 0.25;
+    const lift = this.selected ? -34 : this.hovered ? -12 : 0, dx = (this.homeX - this.x) * 0.25;
+    this.x += dx;
     this.y += (this.homeY + lift + Math.sin(t / 700 + this.phase) * 2 - this.y) * 0.25;
-    const rot = (this.getData('rot') || 0) + Math.sin(t / 900 + this.phase) * 0.02;
+    // la carte s'incline dans le sens de sa course
+    const rot = (this.selected ? 0 : this.getData('rot') || 0) + Math.sin(t / 900 + this.phase) * 0.014 + Phaser.Math.Clamp(dx * 0.006, -0.25, 0.25);
     this.rotation += (rot - this.rotation) * 0.2;
   }
 }
@@ -95,11 +131,12 @@ export class CardView extends Phaser.GameObjects.Container {
 export function cardTip(id: string, extra: string[] = []): TipContent {
   const p = (PLAYERS as any)[id];
   const lines = [
-    `${p.club || 'Sans club'} · ${p.nat} · années ${p.dec}`,
-    ...p.styles.map((s: string) => `${s} : ${STYLE_DESC[s]}`),
     ...(p.power ? [`★ ${p.power.name} : ${p.power.desc}`] : []),
+    `${p.club} · ${p.nat} · années ${p.dec}`,
+    ...p.styles.map((s: string) => `${s} : ${STYLE_DESC[s]}`),
     `Salaire ${fmt(p.salary)} par match · valeur ${fmt(p.price)}`,
     ...extra,
   ];
-  return { title: p.name, sub: `${p.pos} · force ${p.f} · note FIFA ${p.r}`, lines, accent: FRAME[rarity(p.r)] };
+  return { title: p.name, sub: `${p.pos} · force ${p.f}${p.star ? ' · star' : ''}`, lines, accent: ACCENT[rarity(p)], portrait: id };
 }
+

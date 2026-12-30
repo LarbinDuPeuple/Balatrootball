@@ -97,88 +97,83 @@ const CLUBS = {
   'Pohang': ['#c8102e', '#111111'], 'Pérouse': ['#d3122a', '#f4f4f4'],
 };
 
-// look : [peau 0-4, cheveux 0-6, coupe, pilosité]
-// coupes : court, long, chauve, boucle, afro, queue, casquette, crete, degarni
-// pilosité : rien, moustache, barbe, bouc
-const L = (skin, hair, cut, face) => ({ skin, hair, cut, face: face || 'rien' });
-
 const STARS = [
   // GARDIENS
-  ['Lev Yachine', 'GAR', 89, 'Dynamo Moscou', 'URSS', 1960, ['Leader', 'Spécialiste'], 0, L(1, 0, 'casquette')],
-  ['Gianluigi Buffon', 'GAR', 91, 'Juventus', 'Italie', 2000, ['Leader'], 0, L(1, 1, 'court', 'barbe')],
-  ['Manuel Neuer', 'GAR', 90, 'Bayern Munich', 'Allemagne', 2010, ['Technique'], 0, L(0, 3, 'court')],
-  ['Iker Casillas', 'GAR', 88, 'Real Madrid', 'Espagne', 2000, ['Leader'], 0, L(1, 0, 'court')],
-  ['Fabien Barthez', 'GAR', 84, 'Manchester United', 'France', 1990, ['Technique'], 0, L(0, 0, 'chauve')],
-  ['Peter Schmeichel', 'GAR', 87, 'Manchester United', 'Danemark', 1990, ['Leader', 'Physique'], 0, L(0, 3, 'court')],
+  ['Lev Yachine', 'GAR', 89, 'Dynamo Moscou', 'URSS', 1960, ['Leader', 'Spécialiste'], 0],
+  ['Gianluigi Buffon', 'GAR', 91, 'Juventus', 'Italie', 2000, ['Leader'], 0],
+  ['Manuel Neuer', 'GAR', 90, 'Bayern Munich', 'Allemagne', 2010, ['Technique'], 0],
+  ['Iker Casillas', 'GAR', 88, 'Real Madrid', 'Espagne', 2000, ['Leader'], 0],
+  ['Fabien Barthez', 'GAR', 84, 'Manchester United', 'France', 1990, ['Technique'], 0],
+  ['Peter Schmeichel', 'GAR', 87, 'Manchester United', 'Danemark', 1990, ['Leader', 'Physique'], 0],
   // DÉFENSEURS
-  ['Franz Beckenbauer', 'DEF', 93, 'Bayern Munich', 'Allemagne', 1970, ['Leader', 'Technique'], 1, L(0, 2, 'court')],
-  ['Paolo Maldini', 'DEF', 92, 'AC Milan', 'Italie', 1990, ['Leader', 'Vitesse'], 1, L(1, 1, 'long')],
-  ['Franco Baresi', 'DEF', 89, 'AC Milan', 'Italie', 1980, ['Leader', 'Pressing'], 0, L(1, 1, 'degarni')],
-  ['Cafu', 'DEF', 87, 'AS Roma', 'Brésil', 2000, ['Vitesse', 'Pressing'], 0, L(3, 0, 'chauve')],
-  ['Roberto Carlos', 'DEF', 87, 'Real Madrid', 'Brésil', 2000, ['Vitesse', 'Spécialiste'], 0, L(3, 0, 'chauve')],
-  ['Sergio Ramos', 'DEF', 88, 'Real Madrid', 'Espagne', 2010, ['Leader', 'Physique'], 0, L(1, 1, 'long', 'barbe')],
-  ['Lilian Thuram', 'DEF', 86, 'Juventus', 'France', 1990, ['Physique', 'Vitesse'], 0, L(4, 0, 'court')],
-  ['Marcel Desailly', 'DEF', 86, 'Chelsea', 'France', 1990, ['Physique', 'Leader'], 0, L(4, 0, 'chauve')],
-  ['Virgil van Dijk', 'DEF', 89, 'Liverpool', 'Pays-Bas', 2020, ['Physique', 'Leader'], 0, L(3, 0, 'court', 'barbe')],
-  ['Carles Puyol', 'DEF', 87, 'FC Barcelone', 'Espagne', 2000, ['Pressing', 'Leader'], 0, L(1, 1, 'boucle')],
-  ['Alessandro Nesta', 'DEF', 87, 'AC Milan', 'Italie', 2000, ['Technique'], 0, L(1, 0, 'long')],
-  ['Philipp Lahm', 'DEF', 86, 'Bayern Munich', 'Allemagne', 2010, ['Technique', 'Pressing'], 0, L(0, 2, 'court')],
-  ['Kalidou Koulibaly', 'DEF', 85, 'Naples', 'Sénégal', 2010, ['Physique'], 0, L(4, 0, 'court', 'barbe')],
+  ['Franz Beckenbauer', 'DEF', 93, 'Bayern Munich', 'Allemagne', 1970, ['Leader', 'Technique'], 1],
+  ['Paolo Maldini', 'DEF', 92, 'AC Milan', 'Italie', 1990, ['Leader', 'Vitesse'], 1],
+  ['Franco Baresi', 'DEF', 89, 'AC Milan', 'Italie', 1980, ['Leader', 'Pressing'], 0],
+  ['Cafu', 'DEF', 87, 'AS Roma', 'Brésil', 2000, ['Vitesse', 'Pressing'], 0],
+  ['Roberto Carlos', 'DEF', 87, 'Real Madrid', 'Brésil', 2000, ['Vitesse', 'Spécialiste'], 0],
+  ['Sergio Ramos', 'DEF', 88, 'Real Madrid', 'Espagne', 2010, ['Leader', 'Physique'], 0],
+  ['Lilian Thuram', 'DEF', 86, 'Juventus', 'France', 1990, ['Physique', 'Vitesse'], 0],
+  ['Marcel Desailly', 'DEF', 86, 'Chelsea', 'France', 1990, ['Physique', 'Leader'], 0],
+  ['Virgil van Dijk', 'DEF', 89, 'Liverpool', 'Pays-Bas', 2020, ['Physique', 'Leader'], 0],
+  ['Carles Puyol', 'DEF', 87, 'FC Barcelone', 'Espagne', 2000, ['Pressing', 'Leader'], 0],
+  ['Alessandro Nesta', 'DEF', 87, 'AC Milan', 'Italie', 2000, ['Technique'], 0],
+  ['Philipp Lahm', 'DEF', 86, 'Bayern Munich', 'Allemagne', 2010, ['Technique', 'Pressing'], 0],
+  ['Kalidou Koulibaly', 'DEF', 85, 'Naples', 'Sénégal', 2010, ['Physique'], 0],
   // MILIEUX
-  ['Zinédine Zidane', 'MIL', 94, 'Real Madrid', 'France', 2000, ['Technique', 'Leader'], 1, L(1, 1, 'degarni')],
-  ['Michel Platini', 'MIL', 91, 'Juventus', 'France', 1980, ['Technique', 'Spécialiste'], 1, L(1, 2, 'boucle')],
-  ['Xavi', 'MIL', 90, 'FC Barcelone', 'Espagne', 2010, ['Technique'], 0, L(1, 0, 'court', 'barbe')],
-  ['Andrés Iniesta', 'MIL', 91, 'FC Barcelone', 'Espagne', 2010, ['Technique', 'Vitesse'], 0, L(0, 2, 'chauve')],
-  ['Andrea Pirlo', 'MIL', 89, 'Juventus', 'Italie', 2010, ['Technique', 'Spécialiste'], 0, L(1, 1, 'long', 'barbe')],
-  ['Steven Gerrard', 'MIL', 88, 'Liverpool', 'Angleterre', 2000, ['Leader', 'Physique'], 0, L(0, 2, 'court')],
-  ['Frank Lampard', 'MIL', 87, 'Chelsea', 'Angleterre', 2000, ['Spécialiste', 'Physique'], 0, L(0, 2, 'court')],
-  ['Luka Modrić', 'MIL', 90, 'Real Madrid', 'Croatie', 2010, ['Technique', 'Pressing'], 0, L(0, 3, 'long')],
-  ['Patrick Vieira', 'MIL', 87, 'Arsenal', 'France', 2000, ['Physique', 'Pressing'], 0, L(4, 0, 'court')],
-  ["N'Golo Kanté", 'MIL', 86, 'Chelsea', 'France', 2010, ['Pressing', 'Vitesse'], 0, L(4, 0, 'court')],
-  ['Carlos Valderrama', 'MIL', 85, 'Montpellier', 'Colombie', 1990, ['Technique'], 0, L(2, 3, 'afro', 'moustache')],
-  ['Gennaro Gattuso', 'MIL', 84, 'AC Milan', 'Italie', 2000, ['Pressing', 'Physique'], 0, L(1, 0, 'court', 'barbe')],
-  ['Kevin De Bruyne', 'MIL', 90, 'Manchester City', 'Belgique', 2020, ['Technique', 'Spécialiste'], 0, L(0, 4, 'court')],
-  ['Lothar Matthäus', 'MIL', 89, 'Bayern Munich', 'Allemagne', 1990, ['Leader', 'Physique'], 0, L(0, 2, 'long')],
-  ['Clarence Seedorf', 'MIL', 86, 'AC Milan', 'Pays-Bas', 2000, ['Physique', 'Technique'], 0, L(4, 0, 'court')],
+  ['Zinédine Zidane', 'MIL', 94, 'Real Madrid', 'France', 2000, ['Technique', 'Leader'], 1],
+  ['Michel Platini', 'MIL', 91, 'Juventus', 'France', 1980, ['Technique', 'Spécialiste'], 1],
+  ['Xavi', 'MIL', 90, 'FC Barcelone', 'Espagne', 2010, ['Technique'], 0],
+  ['Andrés Iniesta', 'MIL', 91, 'FC Barcelone', 'Espagne', 2010, ['Technique', 'Vitesse'], 0],
+  ['Andrea Pirlo', 'MIL', 89, 'Juventus', 'Italie', 2010, ['Technique', 'Spécialiste'], 0],
+  ['Steven Gerrard', 'MIL', 88, 'Liverpool', 'Angleterre', 2000, ['Leader', 'Physique'], 0],
+  ['Frank Lampard', 'MIL', 87, 'Chelsea', 'Angleterre', 2000, ['Spécialiste', 'Physique'], 0],
+  ['Luka Modrić', 'MIL', 90, 'Real Madrid', 'Croatie', 2010, ['Technique', 'Pressing'], 0],
+  ['Patrick Vieira', 'MIL', 87, 'Arsenal', 'France', 2000, ['Physique', 'Pressing'], 0],
+  ["N'Golo Kanté", 'MIL', 86, 'Chelsea', 'France', 2010, ['Pressing', 'Vitesse'], 0],
+  ['Carlos Valderrama', 'MIL', 85, 'Montpellier', 'Colombie', 1990, ['Technique'], 0],
+  ['Gennaro Gattuso', 'MIL', 84, 'AC Milan', 'Italie', 2000, ['Pressing', 'Physique'], 0],
+  ['Kevin De Bruyne', 'MIL', 90, 'Manchester City', 'Belgique', 2020, ['Technique', 'Spécialiste'], 0],
+  ['Lothar Matthäus', 'MIL', 89, 'Bayern Munich', 'Allemagne', 1990, ['Leader', 'Physique'], 0],
+  ['Clarence Seedorf', 'MIL', 86, 'AC Milan', 'Pays-Bas', 2000, ['Physique', 'Technique'], 0],
   // ATTAQUANTS
-  ['Pelé', 'ATT', 96, 'Santos', 'Brésil', 1960, ['Technique', 'Vitesse'], 1, L(4, 0, 'court')],
-  ['Diego Maradona', 'ATT', 96, 'Naples', 'Argentine', 1980, ['Technique', 'Spécialiste'], 1, L(2, 0, 'boucle')],
-  ['Johan Cruyff', 'ATT', 94, 'Ajax', 'Pays-Bas', 1970, ['Technique', 'Vitesse'], 1, L(0, 2, 'long')],
-  ['Ronaldo', 'ATT', 94, 'Inter Milan', 'Brésil', 1990, ['Vitesse', 'Technique'], 1, L(3, 0, 'chauve')],
-  ['Lionel Messi', 'ATT', 96, 'FC Barcelone', 'Argentine', 2010, ['Technique', 'Vitesse'], 1, L(1, 2, 'court', 'barbe')],
-  ['Cristiano Ronaldo', 'ATT', 95, 'Real Madrid', 'Portugal', 2010, ['Physique', 'Vitesse'], 1, L(1, 0, 'court')],
-  ['Thierry Henry', 'ATT', 91, 'Arsenal', 'France', 2000, ['Vitesse', 'Technique'], 0, L(4, 0, 'chauve')],
-  ['Marco van Basten', 'ATT', 91, 'AC Milan', 'Pays-Bas', 1980, ['Technique', 'Physique'], 0, L(0, 3, 'court')],
-  ['Roberto Baggio', 'ATT', 90, 'Juventus', 'Italie', 1990, ['Technique', 'Spécialiste'], 0, L(1, 0, 'queue', 'bouc')],
-  ['Ronaldinho', 'ATT', 92, 'FC Barcelone', 'Brésil', 2000, ['Technique'], 1, L(3, 0, 'long')],
-  ['Kylian Mbappé', 'ATT', 92, 'PSG', 'France', 2020, ['Vitesse'], 1, L(4, 0, 'court')],
-  ['Erling Haaland', 'ATT', 91, 'Manchester City', 'Norvège', 2020, ['Physique'], 0, L(0, 3, 'queue')],
-  ['Karim Benzema', 'ATT', 90, 'Real Madrid', 'France', 2020, ['Technique'], 0, L(2, 0, 'court', 'barbe')],
-  ['Zlatan Ibrahimović', 'ATT', 89, 'AC Milan', 'Suède', 2010, ['Physique', 'Technique'], 1, L(2, 0, 'queue', 'barbe')],
-  ['Jean-Pierre Papin', 'ATT', 87, 'Marseille', 'France', 1990, ['Spécialiste', 'Physique'], 0, L(0, 2, 'court')],
-  ['Didier Drogba', 'ATT', 88, 'Chelsea', "Côte d'Ivoire", 2000, ['Physique', 'Leader'], 0, L(4, 0, 'court')],
-  ["Samuel Eto'o", 'ATT', 88, 'FC Barcelone', 'Cameroun', 2000, ['Vitesse'], 0, L(4, 0, 'court')],
-  ['George Weah', 'ATT', 88, 'AC Milan', 'Libéria', 1990, ['Vitesse', 'Physique'], 0, L(4, 0, 'court')],
-  ['Eric Cantona', 'ATT', 88, 'Manchester United', 'France', 1990, ['Leader', 'Technique'], 1, L(0, 1, 'court')],
-  ['Robert Lewandowski', 'ATT', 90, 'Bayern Munich', 'Pologne', 2020, ['Physique', 'Spécialiste'], 0, L(0, 2, 'court')],
-  ['Alan Shearer', 'ATT', 87, 'Newcastle', 'Angleterre', 1990, ['Physique'], 0, L(0, 2, 'court')],
-  ['Mohamed Salah', 'ATT', 89, 'Liverpool', 'Égypte', 2020, ['Vitesse'], 0, L(2, 0, 'afro', 'barbe')],
-  ['Antoine Griezmann', 'ATT', 88, 'Atlético Madrid', 'France', 2010, ['Technique', 'Pressing'], 0, L(0, 3, 'court')],
-  ['Achraf Hakimi', 'DEF', 86, 'PSG', 'Maroc', 2020, ['Vitesse'], 0, L(2, 0, 'court')],
-  ['Kaká', 'MIL', 91, 'AC Milan', 'Brésil', 2000, ['Vitesse', 'Technique'], 1, L(1, 1, 'court')],
-  ['Andriy Shevchenko', 'ATT', 91, 'AC Milan', 'Ukraine', 2000, ['Vitesse', 'Physique'], 1, L(0, 2, 'court')],
-  ['Luís Figo', 'MIL', 90, 'Real Madrid', 'Portugal', 2000, ['Technique', 'Vitesse'], 1, L(1, 1, 'long')],
-  ['Rivaldo', 'ATT', 91, 'FC Barcelone', 'Brésil', 1990, ['Technique', 'Spécialiste'], 1, L(3, 0, 'court')],
-  ['Romário', 'ATT', 91, 'FC Barcelone', 'Brésil', 1990, ['Vitesse'], 1, L(3, 0, 'court')],
-  ['Eusébio', 'ATT', 92, 'Benfica', 'Portugal', 1960, ['Vitesse', 'Physique'], 1, L(4, 0, 'court')],
-  ['Gerd Müller', 'ATT', 92, 'Bayern Munich', 'Allemagne', 1970, ['Spécialiste'], 1, L(0, 1, 'court')],
-  ['George Best', 'ATT', 90, 'Manchester United', 'Irlande du Nord', 1960, ['Vitesse', 'Technique'], 1, L(0, 0, 'long', 'barbe')],
-  ['Raúl', 'ATT', 89, 'Real Madrid', 'Espagne', 2000, ['Leader', 'Technique'], 1, L(1, 0, 'court')],
-  ['Francesco Totti', 'ATT', 91, 'AS Roma', 'Italie', 2000, ['Technique', 'Leader'], 1, L(0, 3, 'court')],
-  ['Alessandro Del Piero', 'ATT', 90, 'Juventus', 'Italie', 2000, ['Technique', 'Spécialiste'], 1, L(1, 0, 'court')],
-  ['Ferenc Puskás', 'ATT', 93, 'Real Madrid', 'Hongrie', 1960, ['Spécialiste', 'Technique'], 1, L(1, 0, 'court')],
-  ['Alfredo Di Stéfano', 'ATT', 94, 'Real Madrid', 'Argentine', 1960, ['Leader', 'Technique'], 1, L(1, 0, 'degarni')],
-  ['Neymar', 'ATT', 90, 'PSG', 'Brésil', 2020, ['Technique', 'Vitesse'], 1, L(1, 0, 'crete')],
+  ['Pelé', 'ATT', 96, 'Santos', 'Brésil', 1960, ['Technique', 'Vitesse'], 1],
+  ['Diego Maradona', 'ATT', 96, 'Naples', 'Argentine', 1980, ['Technique', 'Spécialiste'], 1],
+  ['Johan Cruyff', 'ATT', 94, 'Ajax', 'Pays-Bas', 1970, ['Technique', 'Vitesse'], 1],
+  ['Ronaldo', 'ATT', 94, 'Inter Milan', 'Brésil', 1990, ['Vitesse', 'Technique'], 1],
+  ['Lionel Messi', 'ATT', 96, 'FC Barcelone', 'Argentine', 2010, ['Technique', 'Vitesse'], 1],
+  ['Cristiano Ronaldo', 'ATT', 95, 'Real Madrid', 'Portugal', 2010, ['Physique', 'Vitesse'], 1],
+  ['Thierry Henry', 'ATT', 91, 'Arsenal', 'France', 2000, ['Vitesse', 'Technique'], 0],
+  ['Marco van Basten', 'ATT', 91, 'AC Milan', 'Pays-Bas', 1980, ['Technique', 'Physique'], 0],
+  ['Roberto Baggio', 'ATT', 90, 'Juventus', 'Italie', 1990, ['Technique', 'Spécialiste'], 0],
+  ['Ronaldinho', 'ATT', 92, 'FC Barcelone', 'Brésil', 2000, ['Technique'], 1],
+  ['Kylian Mbappé', 'ATT', 92, 'PSG', 'France', 2020, ['Vitesse'], 1],
+  ['Erling Haaland', 'ATT', 91, 'Manchester City', 'Norvège', 2020, ['Physique'], 0],
+  ['Karim Benzema', 'ATT', 90, 'Real Madrid', 'France', 2020, ['Technique'], 0],
+  ['Zlatan Ibrahimović', 'ATT', 89, 'AC Milan', 'Suède', 2010, ['Physique', 'Technique'], 1],
+  ['Jean-Pierre Papin', 'ATT', 87, 'Marseille', 'France', 1990, ['Spécialiste', 'Physique'], 0],
+  ['Didier Drogba', 'ATT', 88, 'Chelsea', "Côte d'Ivoire", 2000, ['Physique', 'Leader'], 0],
+  ["Samuel Eto'o", 'ATT', 88, 'FC Barcelone', 'Cameroun', 2000, ['Vitesse'], 0],
+  ['George Weah', 'ATT', 88, 'AC Milan', 'Libéria', 1990, ['Vitesse', 'Physique'], 0],
+  ['Eric Cantona', 'ATT', 88, 'Manchester United', 'France', 1990, ['Leader', 'Technique'], 1],
+  ['Robert Lewandowski', 'ATT', 90, 'Bayern Munich', 'Pologne', 2020, ['Physique', 'Spécialiste'], 0],
+  ['Alan Shearer', 'ATT', 87, 'Newcastle', 'Angleterre', 1990, ['Physique'], 0],
+  ['Mohamed Salah', 'ATT', 89, 'Liverpool', 'Égypte', 2020, ['Vitesse'], 0],
+  ['Antoine Griezmann', 'ATT', 88, 'Atlético Madrid', 'France', 2010, ['Technique', 'Pressing'], 0],
+  ['Achraf Hakimi', 'DEF', 86, 'PSG', 'Maroc', 2020, ['Vitesse'], 0],
+  ['Kaká', 'MIL', 91, 'AC Milan', 'Brésil', 2000, ['Vitesse', 'Technique'], 1],
+  ['Andriy Shevchenko', 'ATT', 91, 'AC Milan', 'Ukraine', 2000, ['Vitesse', 'Physique'], 1],
+  ['Luís Figo', 'MIL', 90, 'Real Madrid', 'Portugal', 2000, ['Technique', 'Vitesse'], 1],
+  ['Rivaldo', 'ATT', 91, 'FC Barcelone', 'Brésil', 1990, ['Technique', 'Spécialiste'], 1],
+  ['Romário', 'ATT', 91, 'FC Barcelone', 'Brésil', 1990, ['Vitesse'], 1],
+  ['Eusébio', 'ATT', 92, 'Benfica', 'Portugal', 1960, ['Vitesse', 'Physique'], 1],
+  ['Gerd Müller', 'ATT', 92, 'Bayern Munich', 'Allemagne', 1970, ['Spécialiste'], 1],
+  ['George Best', 'ATT', 90, 'Manchester United', 'Irlande du Nord', 1960, ['Vitesse', 'Technique'], 1],
+  ['Raúl', 'ATT', 89, 'Real Madrid', 'Espagne', 2000, ['Leader', 'Technique'], 1],
+  ['Francesco Totti', 'ATT', 91, 'AS Roma', 'Italie', 2000, ['Technique', 'Leader'], 1],
+  ['Alessandro Del Piero', 'ATT', 90, 'Juventus', 'Italie', 2000, ['Technique', 'Spécialiste'], 1],
+  ['Ferenc Puskás', 'ATT', 93, 'Real Madrid', 'Hongrie', 1960, ['Spécialiste', 'Technique'], 1],
+  ['Alfredo Di Stéfano', 'ATT', 94, 'Real Madrid', 'Argentine', 1960, ['Leader', 'Technique'], 1],
+  ['Neymar', 'ATT', 90, 'PSG', 'Brésil', 2020, ['Technique', 'Vitesse'], 1],
 ].filter(p => p[2] > 0);
 
 // Indice de force : courbe qui accélère avec la note FIFA (62 → 10, 72 → 20, 85 → 47, 96 → 100).
@@ -269,20 +264,20 @@ function salary(r) { return Math.max(0.2, Math.round(price(r) * 0.035 * 10) / 10
 const PLAYERS = {}, POWER_FX = {};
 // Stars : force de 100 à 60 selon leur note, rares et puissantes grâce à leur pouvoir.
 const starRank = STARS.map(x => x[2]).map((r, i) => [r, i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[1]);
-STARS.forEach(([name, pos, r, club, nat, dec, styles, , look], i) => {
+STARS.forEach(([name, pos, r, club, nat, dec, styles], i) => {
   const id = slug(name);
   const pw = POWERS[name];
   const f = Math.round(100 - starRank.indexOf(i) * 40 / (STARS.length - 1));
-  PLAYERS[id] = { id, name, pos, r, f, club, nat, dec, styles, star: !!pw, look, price: price(r), salary: salary(r), power: pw ? { name: pw[0], desc: pw[1] } : null };
+  PLAYERS[id] = { id, name, pos, r, f, club, nat, dec, styles, star: !!pw, price: price(r), salary: salary(r), power: pw ? { name: pw[0], desc: pw[1] } : null };
   if (pw) POWER_FX[id] = pw[2];
 });
 // Joueurs classiques : force de 10 à 90, répartie à parts à peu près égales.
 const rOf = f => Math.round(62 + 34 * Math.log10(f / 10));
-CLASSICS.forEach(([name, pos, club, nat, dec, f, styles, look]) => {
+CLASSICS.forEach(([name, pos, club, nat, dec, f, styles]) => {
   let id = slug(name);
   if (PLAYERS[id]) id += '-' + slug(nat);
   const pr = Math.max(1, Math.round(f / 4) / 1);
-  PLAYERS[id] = { id, name, pos, r: rOf(f), f, club, nat, dec, styles, star: false, classic: true, look, price: pr, salary: f <= 30 ? 0.1 : Math.round(pr * 0.035 * 10) / 10 };
+  PLAYERS[id] = { id, name, pos, r: rOf(f), f, club, nat, dec, styles, star: false, classic: true, price: pr, salary: f <= 30 ? 0.1 : Math.round(pr * 0.035 * 10) / 10 };
 });
 
 // ===== Paliers de nations (nombre de joueurs connus) =====
@@ -635,6 +630,7 @@ function newMatch(G) {
   };
   out.forEach(id => m.fatigue[id] = 99);
   draw(m);
+  checkEnd(m);
   return m;
 }
 
@@ -658,7 +654,24 @@ function stylesOf(p, m) {
 }
 
 /** Force d'une carte dans une action (règles des boss, bonus de génération). */
-function shortName(p) { const parts = p.name.split(' '); return parts.length === 1 ? p.name : parts.slice(1).join(' '); }
+// Le dernier mot ne suffit pas toujours : surnoms, noms composés, homonymes.
+const SHORT = {
+  'Cristiano Ronaldo': 'C. Ronaldo', 'Vinícius Júnior': 'Vinícius Jr', 'Juninho Pernambucano': 'Juninho', 'Lucas Leiva': 'Lucas Leiva', 'Mahmoud Trezeguet': 'M. Trezeguet',
+  'Eric Maxim Choupo-Moting': 'Choupo-Moting', 'El Hadji Diouf': 'Diouf', 'Papa Bouba Diop': 'Bouba Diop', 'Pape Matar Sarr': 'P. M. Sarr', 'Juan Sebastián Verón': 'Verón',
+  'Juan Román Riquelme': 'Riquelme', 'Juan Alberto Schiaffino': 'Schiaffino', 'Jon Dahl Tomasson': 'Tomasson', 'Michael Laudrup': 'M. Laudrup', 'Brian Laudrup': 'B. Laudrup',
+  'Peter Schmeichel': 'Schmeichel', 'Kasper Schmeichel': 'K. Schmeichel', 'Robert Kovač': 'R. Kovač', 'Niko Kovač': 'N. Kovač', 'Kolo Touré': 'K. Touré', 'Yaya Touré': 'Y. Touré',
+};
+const FULL = new Set(['Roberto Carlos', 'Carlos Alberto', 'Bernardo Silva', 'Thiago Silva', 'David Silva', 'Gilberto Silva', 'Nilton Santos', 'Dani Alves', 'Bruno Alves', 'Luis Enrique', 'Rui Costa',
+  'Nuno Gomes', 'Abédi Pelé', 'Luis García', 'Alex Song', 'Rigobert Song', 'Aliou Cissé', 'Papiss Cissé', 'Emiliano Martínez', 'Lautaro Martínez', 'Jackson Martínez']);
+function shortName(p) {
+  if (SHORT[p.name]) return SHORT[p.name];
+  const parts = p.name.split(' ');
+  if (parts.length === 1 || p.nat === 'Corée du Sud' || FULL.has(p.name)) return p.name;
+  const last = parts.slice(1).join(' ');
+  if (!homonyms) { homonyms = {}; Object.values(PLAYERS).forEach(q => { const l = q.name.split(' ').slice(1).join(' '); homonyms[l] = (homonyms[l] || 0) + 1; }); }
+  return homonyms[last] > 1 ? `${parts[0][0]}. ${last}` : last;
+}
+let homonyms = null;
 function dec1(x) { return String(Math.round(x * 10) / 10).replace('.', ','); }
 function cardForce(p, m, decCount) {
   let f = p.f;
@@ -945,7 +958,7 @@ function settle(m, G) {
     r.prime = m.prime + (m.primeBonus || 0); r.diff = 2 * (m.goals - m.oppGoals); r.ticket = m.poss; r.comm = hasStaff(G, 'comm') ? 4 : 0;
   }
   r.total = Math.round((r.prime + r.diff + r.ticket + r.comm - wage) * 10) / 10;
-  G.budget = Math.round((G.budget + r.total) * 10) / 10;
+  G.budget = money(G.budget + r.total);
   return r;
 }
 
@@ -1043,13 +1056,21 @@ function packContent(G, kind) {
   if (kind === 'entrainement') return shuffle(G.moves.slice()).slice(0, 3);
   return shuffle(Object.keys(ITEMS)).slice(0, 3);
 }
+/** Vend un joueur une seule fois ; ne fait rien s'il n'est plus dans l'effectif. */
+function sellPlayer(G, id) {
+  const i = G.squad.indexOf(id); if (i < 0 || G.squad.length <= MIN_SQUAD) return false;
+  G.budget = money(G.budget + sellValue(G, id)); G.squad.splice(i, 1); return true;
+}
+function sellStaff(G, k) { const i = G.staff.indexOf(k); if (i < 0) return false; G.budget = money(G.budget + sellStaffValue(k)); G.staff.splice(i, 1); return true; }
+const MIN_SQUAD = 8, MAX_SQUAD = 18, money = x => Math.round(x * 10) / 10;
 function sellStaffValue(k) { return Math.floor(STAFF[k].cost / 2); }
 
 
 function wageTotal(G) { return Math.round(G.squad.reduce((a, id) => a + PLAYERS[id].salary, 0) * 10) / 10; }
 function ruleWall(m) { return m.rule === 'derby' ? 1.2 : m.rule === 'mourinho' ? 1.5 : 1; }
 function wallNow(m, G) {
-  let w = m.wall * ruleWall(m) * m.wallAll * Math.pow(0.9, m.pressing) * (hasStaff(G, 'video') ? 0.9 : 1);
+  let w = m.wall * ruleWall(m) * m.wallAll * Math.pow(0.9, m.pressing) * (hasStaff(G, 'video') ? 0.9 : 1) * m.nextWall;
+  if (hasStaff(G, 'rehhagel') && m.played === 0) w *= 0.8;
   if (m.rule === 'barca15') w *= 0.8;
   if (m.rule === 'grece04') w *= 0.5;
   if (m.rule === 'bayern13' && m.goals) w *= Math.pow(1.1, m.goals);
@@ -1059,7 +1080,7 @@ function wallNow(m, G) {
 
 export {
   LINES, NATIONS, CLUBS, PLAYERS, force, cardForce, MOVES, STARTER, MOVE_SLOTS, TIER_PRICE, STAFF, STAFF_SLOTS, ITEMS, RULES, SEASON, CAMPAIGNS, campaignOf, stageOf, seasonLength, campaignUnlocks,
-  setRng, shuffle, newGame, newMatch, evaluate, playAction, changeCards, settle, makeOffer, playable, useItem, itemsAllowed, winMargin,
+  setRng, shuffle, shortName, sellPlayer, sellStaff, MIN_SQUAD, MAX_SQUAD, money, newGame, newMatch, evaluate, playAction, changeCards, settle, makeOffer, playable, useItem, itemsAllowed, winMargin,
   sellValue, rerollCost, PACKS, packContent, sellStaffValue, price, booster, addMove, removeMove, movePrice, hasStaff, fatigueLimit, wageTotal, wallNow,
   drawStarters, movePlayable, coachUnlocks, coachAvailable, unlockText, staffCost, NATION_TIER, TOP_NATIONS, STAR_CHANCE, classicRange,
 };

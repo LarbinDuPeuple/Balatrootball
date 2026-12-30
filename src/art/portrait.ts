@@ -28,7 +28,6 @@ const CUTS = ['ras', 'court', 'fade', 'cote', 'arriere', 'banane', 'brosse', 'fr
   'tresses', 'dreads', 'dreadlong', 'crete', 'degarni', 'couronne', 'chauve', 'toupet', 'divin', 'hightop', 'plaque'] as const;
 const FACIAL = ['barbe3', 'barbe', 'barbelongue', 'bouc', 'mouche', 'moustache', 'gauloise', 'collier'] as const;
 const SHAPES = { ovale: [22, 17.5, 7.5, 82], rond: [24.5, 21, 11, 81], allonge: [20.5, 16, 7.5, 87], carre: [23.5, 21, 12, 83], fin: [20.5, 14.5, 5.5, 83.5] } as const;
-const SKIN_SPRITE = SKIN_BASE;
 
 export interface Look { skin: number; hair: string; cut: string; face: string; shape: keyof typeof SHAPES; beard: string; tags: Set<string>; args: Record<string, string> }
 const cache = new Map<string, Look>();
@@ -53,7 +52,7 @@ export function parseLook(s: string): Look {
 export const KNOWN_TAGS = ['grosnez', 'longnez', 'finnez', 'nezcrochu', 'oreilles', 'sourcils', 'finssourcils', 'monosourcil', 'sourire', 'dents', 'moue', 'levres', 'age', 'taches', 'cicatrice', 'cernes',
   'bandeau', 'lunettes', 'goggles', 'casque', 'casquette', 'yeuxclairs', 'yeuxverts', 'petitsyeux', 'grandsyeux', 'yeuxfins', 'tombants', 'boucles', 'tatouage', 'favoris', 'xl', 'poil', 'joues', 'machoire',
   'chewing', 'cigare', 'echarpe', 'raie', 'meche', 'fossette', 'mouille', 'severe', 'levesourcil', 'maquillage', 'masque', 'sourcil', 'tenue', 'couleur', 'cravate', 'chemise'];
-export const spriteSkin = (L: Look) => SKIN_SPRITE[L.skin];
+export const spriteSkin = (L: Look) => SKIN_BASE[L.skin];
 
 // ---------- outils de tracé ----------
 const path = (d: string) => new Path2D(d);
@@ -314,7 +313,7 @@ function accessories(ctx: Ctx, L: Look, sk: [string, string, string]) {
 }
 
 // ---------- fond ----------
-export interface PortraitOpts { look: string; kit: Kit; bg: string; bg2?: string; gk?: boolean; decade?: number; outfit?: string; tie?: string; shirt?: string; gold?: boolean; seed?: number }
+export interface PortraitOpts { look: string; kit: Kit; bg: string; bg2?: string; gk?: boolean; decade?: number; outfit?: string; tie?: string; shirt?: string; gold?: boolean; seed?: number; clear?: boolean }
 function drawBg(ctx: Ctx, o: PortraitOpts) {
   const a = o.bg, b = o.bg2 || mix(a, '#ffffff', .28);
   ctx.fillStyle = a; ctx.fillRect(0, 0, PW, PH);
@@ -327,7 +326,7 @@ function drawBg(ctx: Ctx, o: PortraitOpts) {
 export function drawPortraitVector(ctx: Ctx, o: PortraitOpts) {
   const L = parseLook(o.look), sk = SKINS[L.skin], w = SHAPES[L.shape][0];
   V = vary(o.seed ?? 1);
-  drawBg(ctx, o);
+  if (!o.clear) drawBg(ctx, o);
   const flip = V.flip && ['cote', 'court', 'fade', 'frange', 'queue', 'boucle'].includes(L.cut);
   const hairScale = (fn: () => void) => { ctx.save(); ctx.translate(50, 0); ctx.scale(w / 22 * (flip ? -1 : 1), 1); ctx.translate(-50, 0); fn(); ctx.restore(); };
   hairScale(() => hairBack(ctx, L));
@@ -348,7 +347,7 @@ export function renderPortrait(o: PortraitOpts, pw = 100, scale = 3): HTMLCanvas
   const s = small.getContext('2d')!;
   // un pixel sur ss, pris au centre : contours nets
   const src = b.getImageData(0, 0, pw * ss, ph * ss).data, dst = s.createImageData(pw, ph);
-  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const i = ((y * ss + 1) * pw * ss + x * ss + 1) * 4, j = (y * pw + x) * 4; dst.data[j] = src[i]; dst.data[j + 1] = src[i + 1]; dst.data[j + 2] = src[i + 2]; dst.data[j + 3] = 255; }
+  for (let y = 0; y < ph; y++) for (let x = 0; x < pw; x++) { const i = ((y * ss + 1) * pw * ss + x * ss + 1) * 4, j = (y * pw + x) * 4; dst.data[j] = src[i]; dst.data[j + 1] = src[i + 1]; dst.data[j + 2] = src[i + 2]; dst.data[j + 3] = src[i + 3] > 127 ? 255 : 0; }
   s.putImageData(dst, 0, 0);
   if (scale === 1) return small;
   const out = document.createElement('canvas'); out.width = pw * scale; out.height = ph * scale;
