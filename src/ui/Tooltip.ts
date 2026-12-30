@@ -1,14 +1,15 @@
 // Info-bulle partagée : apparaît au survol de la souris, ou après un appui long au doigt.
 import Phaser from 'phaser';
-import { W, H, C, hex, txt, big } from './theme';
+import { W, H, C, txt, big, notchG } from './theme';
+import { portraitTex } from './icons';
 
-export interface TipContent { title: string; lines: string[]; accent?: number; sub?: string }
+export interface TipContent { title: string; lines: string[]; accent?: number; sub?: string; portrait?: string }
 
 const LONG_PRESS = 320;
 
 class Tooltip {
   scene: Phaser.Scene;
-  box: Phaser.GameObjects.Container; key = ''; bw = 300; bh = 0;
+  box: Phaser.GameObjects.Container; key = ''; bw = 316; bh = 0;
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.box = scene.add.container(0, 0).setDepth(900).setVisible(false);
@@ -20,21 +21,20 @@ class Tooltip {
     this.key = key;
     const s = this.scene, b = this.box;
     b.removeAll(true);
-    const width = 300, pad = 12;
-    const title = big(s, pad, pad, c.title, 11, c.accent ?? C.gold, { wordWrap: { width: width - pad * 2 } }).setLineSpacing(4);
-    let yy = pad + title.height + 4;
+    const width = 316, pad = 14, head = c.portrait ? 62 : 0;
+    const title = big(s, pad + head, pad - 2, c.title, 15, c.accent ?? C.gold, { wordWrap: { width: width - pad * 2 - head } }).setLineSpacing(-4);
+    let yy = pad + title.height;
     const parts: Phaser.GameObjects.GameObject[] = [title];
-    if (c.sub) { const st = txt(s, pad, yy, c.sub, 13, C.muted); parts.push(st); yy += st.height + 4; }
+    if (c.sub) { const st = txt(s, pad + head, yy, c.sub, 13, C.muted, { wordWrap: { width: width - pad * 2 - head } }); parts.push(st); yy += st.height + 4; }
+    if (c.portrait) { yy = Math.max(yy, pad + 64); parts.push(s.add.image(pad + 26, pad + 28, portraitTex(s, 'j', c.portrait)).setDisplaySize(52, 58)); }
     c.lines.forEach(l => {
-      const t = txt(s, pad, yy, l, 15, C.cream, { wordWrap: { width: width - pad * 2 } });
-      parts.push(t); yy += t.height + 2;
+      const t = txt(s, pad, yy, l, 15, l.startsWith('★') ? C.gold : C.cream, { wordWrap: { width: width - pad * 2 } }).setLineSpacing(-2);
+      parts.push(t); yy += t.height + 3;
     });
-    const h = yy + pad - 2;
+    const h = yy + pad - 4;
     const g = s.add.graphics();
-    g.fillStyle(C.edge, 0.6).fillRect(5, 6, width, h);
-    g.fillStyle(C.edge, 1).fillRect(-3, -3, width + 6, h + 6);
-    g.fillStyle(0x161a28, 0.97).fillRect(0, 0, width, h);
-    g.fillStyle(c.accent ?? C.gold, 1).fillRect(0, 0, width, 4);
+    notchG(g, 2, 6, width + 4, h + 3, 9, C.edge, 0.55); notchG(g, -3, -3, width + 6, h + 6, 9, C.edge); notchG(g, 0, 0, width, h, 7, c.accent ?? C.gold); notchG(g, 3, 3, width - 6, h - 6, 5, 0x141833);
+    if (c.portrait) g.fillStyle(C.edge, 1).fillRect(pad - 2, pad - 3, 56, 62);
     b.add([g, ...parts]);
     this.bw = width; this.bh = h;
     this.place(x, y, touch);
@@ -63,7 +63,8 @@ function tipFor(scene: Phaser.Scene) {
   if (!t || !t.box.active) {
     t = new Tooltip(scene); tips.set(scene, t);
     scene.input.on('pointerup', () => { if (scene.input.activePointer.wasTouch) t!.hide(); });
-    scene.events.once('shutdown', () => tips.delete(scene));
+    const hide = () => t!.hide(); scene.events.on('modal', hide); // une fenêtre s'ouvre : la bulle du dessous disparaît
+    scene.events.once('shutdown', () => { tips.delete(scene); scene.events.off('modal', hide); });
   }
   return t;
 }
@@ -101,5 +102,3 @@ export function wasLongPress(obj: Phaser.GameObjects.GameObject) {
   obj.setData('longpress', false);
   return lp;
 }
-
-export { hex };

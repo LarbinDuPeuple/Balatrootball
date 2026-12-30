@@ -7,8 +7,8 @@ export function fullscreenButton() {
   b.id = 'fs';
   b.title = 'Plein écran';
   b.textContent = '⛶';
-  b.style.cssText = 'position:fixed;top:8px;right:8px;z-index:10;width:34px;height:34px;border:3px solid #0d0f18;'
-    + 'background:#f4c34f;color:#0d0f18;font:700 20px monospace;line-height:1;padding:0;cursor:pointer;opacity:.7;box-shadow:0 4px 0 #0d0f18;';
+  b.style.cssText = 'position:fixed;top:max(6px,env(safe-area-inset-top));right:max(6px,env(safe-area-inset-right));z-index:10;width:28px;height:28px;border:2px solid #0a0a16;border-radius:6px;'
+    + 'background:#ffc93c;color:#1a1030;font:700 17px monospace;line-height:1;padding:0;cursor:pointer;opacity:.85;box-shadow:0 3px 0 #0a0a16;';
   const isFs = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
   const sync = () => { b.style.display = isFs() ? 'none' : 'block'; };
   b.addEventListener('click', async () => {

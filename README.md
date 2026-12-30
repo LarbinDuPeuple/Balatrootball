@@ -15,11 +15,14 @@ Le jeu tourne sur [Phaser 3](https://phaser.io) en TypeScript, dans une scène f
 ## Organisation
 
 - `src/game/logic.js` : toutes les règles (joueurs, mouvements, synergies, économie, saison). Aucun lien avec l'affichage.
-- `src/game/art.ts` : dessin pixel art procédural (portraits, drapeaux, terrain, sprites).
-- `src/ui/` : composants (cartes joueurs, tuiles, boutons, panneaux, fenêtres).
+- `src/art/portrait.ts` : moteur de portraits (dessin vectoriel ramené sur une grille de pixels) piloté par des mots-clés.
+- `src/art/looks.ts` : une fiche par joueur et par entraîneur (teint, coiffure, barbe, visage, accessoires). C'est ici qu'on retouche un visage.
+- `src/art/kits.ts`, `flags.ts`, `icons.ts`, `pitch.ts` : maillots, drapeaux, pictogrammes et terrain animé.
+- `src/ui/` : composants (cartes joueurs, tuiles, boutons, fenêtres, décor de stade). `screen.ts` règle la densité de rendu.
 - `src/scenes/` : écran titre et booster, match, mercato.
 - `scripts/sim.mjs` : simulation d'équilibrage (`npm run sim`).
-- `scripts/e2e.mjs` : test de bout en bout dans Chromium (`npm run build && node scripts/e2e.mjs <dossier-captures>`).
+- `scripts/e2e.mjs` : test de bout en bout dans Chromium (`npm run build && node scripts/e2e.mjs <dossier-captures> <pc|phone> <1|2>`).
+- `scripts/check-looks.mjs` : vérifie que chaque joueur et entraîneur a un visage et que chaque club a ses couleurs.
 - `prototype-v0/` : premier prototype en une page HTML, gardé pour référence.
 
 Projet privé : les noms de vrais joueurs sont utilisés pour un usage personnel uniquement.
