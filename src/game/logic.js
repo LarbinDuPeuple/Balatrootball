@@ -82,6 +82,19 @@ const CLUBS = {
   'Brighton': ['#0057b8', '#f4f4f4'], 'Bologne': ['#a50021', '#1b2a4a'], 'Boca Juniors': ['#1b4f9c', '#f2c14e'],
   'Atalanta': ['#1b2a4a', '#111111'], 'Hambourg': ['#f4f4f4', '#c8102e'], 'Flamengo': ['#c8102e', '#111111'],
   'Cruzeiro': ['#1b4f9c', '#f4f4f4'], 'Cagliari': ['#a50021', '#1b2a4a'], 'Feyenoord': ['#c8102e', '#f4f4f4'],
+  'Stoke City': ['#f4f4f4', '#d7172f'], 'Sampdoria': ['#1b5fb0', '#f4f4f4'], 'Club Bruges': ['#1b4f9c', '#111111'], 'PSV': ['#e0212c', '#f4f4f4'],
+  'Standard de Liège': ['#d3122a', '#f4f4f4'], 'Shakhtar Donetsk': ['#f58220', '#111111'], 'Derby County': ['#f4f4f4', '#111111'], 'Hajduk Split': ['#f4f4f4', '#1b4f9c'],
+  'Étoile rouge': ['#d3122a', '#f4f4f4'], 'Stal Mielec': ['#f4f4f4', '#1b5fb0'], 'Legia Varsovie': ['#f4f4f4', '#1d7a3a'], 'Górnik Zabrze': ['#f4f4f4', '#1b4f9c'],
+  'ŁKS Łódź': ['#f4f4f4', '#d3122a'], 'Panathinaïkos': ['#1d7a3a', '#f4f4f4'], 'IFK Göteborg': ['#1b5fb0', '#f4f4f4'], 'Vérone': ['#1b2f7a', '#f2d22e'],
+  'Blackburn': ['#1b5fb0', '#f4f4f4'], 'Torpedo Moscou': ['#f4f4f4', '#111111'], 'Real Oviedo': ['#1b4fae', '#f4f4f4'], 'Zenit': ['#2a8fd6', '#f4f4f4'],
+  'Bohemians Prague': ['#1d8a43', '#f4f4f4'], 'FC Zurich': ['#f4f4f4', '#1b4f9c'], 'Stuttgart': ['#f4f4f4', '#d3122a'], 'Club América': ['#f5e04a', '#1b2a4a'],
+  'León': ['#1d8a43', '#f4f4f4'], 'Pachuca': ['#1b3f86', '#f4f4f4'], 'LA Galaxy': ['#f4f4f4', '#1b2a4a'], 'Watford': ['#f7dc2e', '#111111'],
+  'Wigan': ['#1b5fb0', '#f4f4f4'], 'Metz': ['#7a1f33', '#f4f4f4'], 'Espanyol': ['#1b6fc0', '#f4f4f4'], 'Brentford': ['#d3122a', '#f4f4f4'],
+  'Laval': ['#f08a24', '#111111'], 'Rennes': ['#d3122a', '#111111'], 'Crystal Palace': ['#1b4fae', '#c8202f'], 'ASEC Mimosas': ['#f2d22e', '#111111'],
+  'Vitória Setúbal': ['#1d8a43', '#f4f4f4'], 'Sunderland': ['#d7172f', '#f4f4f4'], 'Coventry': ['#7cc0ea', '#f4f4f4'], 'Majorque': ['#d3122a', '#111111'],
+  'FAR Rabat': ['#c1272d', '#1d7a3a'], 'GC Mascara': ['#1d8a43', '#f4f4f4'], 'Saint-Étienne': ['#1d8a43', '#f4f4f4'], 'Mulhouse': ['#c8102e', '#f4f4f4'],
+  'Kaiserslautern': ['#c8102e', '#f4f4f4'], 'Gamba Osaka': ['#1b4fae', '#111111'], 'Wolfsburg': ['#65b32e', '#f4f4f4'], 'Francfort': ['#d3122a', '#111111'],
+  'Pohang': ['#c8102e', '#111111'], 'Pérouse': ['#d3122a', '#f4f4f4'],
 };
 
 // look : [peau 0-4, cheveux 0-6, coupe, pilosité]
