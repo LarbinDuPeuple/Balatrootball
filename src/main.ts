@@ -7,6 +7,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { MatchScene } from './scenes/MatchScene';
 import { MercatoScene } from './scenes/MercatoScene';
 import { fullscreenButton } from './ui/fullscreen';
+import { sound } from './audio';
 
 async function boot() {
   // La police doit être chargée avant le premier texte Phaser (lettres accentuées et d'Europe centrale comprises).
@@ -22,5 +23,6 @@ async function boot() {
     scene: [TitleScene, MatchScene, MercatoScene],
   });
 }
+sound.init();
 boot();
 fullscreenButton();

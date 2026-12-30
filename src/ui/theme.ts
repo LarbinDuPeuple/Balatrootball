@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { K, W, H } from './screen';
 import { mix } from '../art/portrait';
+import { sound } from '../audio';
 
 export { W, H, K };
 export const C = {
@@ -63,11 +64,11 @@ export class Button extends Phaser.GameObjects.Container {
     this.face = scene.add.container(0, 0, [this.label]);
     this.add([this.bg, this.face]);
     this.setSize(w, h).setInteractive({ useHandCursor: true });
-    this.on('pointerover', () => { if (this.enabled) this.zoom(1.04); });
+    this.on('pointerover', (p: Phaser.Input.Pointer) => { if (this.enabled) { this.zoom(1.04); if (!p.wasTouch) sound.play('survol'); } });
     this.on('pointerout', () => { this.press(false); this.zoom(1); });
-    this.on('pointerdown', () => { if (this.enabled && !this.dead) this.press(true); });
+    this.on('pointerdown', () => { if (this.enabled && !this.dead) this.press(true); else if (!this.dead) sound.play('refus'); });
     // seul un appui commencé sur le bouton compte ; un doigt qui glisse dehors annule
-    this.on('pointerup', () => { if (!this.down) return; this.press(false); if (this.enabled && !this.dead) this.onClick(); });
+    this.on('pointerup', () => { if (!this.down) return; this.press(false); if (this.enabled && !this.dead) { sound.play('clic'); this.onClick(); } });
     this.draw();
     scene.add.existing(this);
   }
@@ -107,7 +108,7 @@ export function modal(scene: Phaser.Scene, w: number, h: number, accent = C.gold
   layer.setAlpha(0); veil.setAlpha(0); layer.y = 14;
   scene.tweens.add({ targets: veil, alpha: 1, duration: 150 });
   scene.tweens.add({ targets: layer, alpha: 1, y: 0, duration: 200, ease: 'Back.out' });
-  scene.events.emit('modal');
+  scene.events.emit('modal'); sound.play('fenetre');
   let closed = false;
   const close = () => {
     if (closed) return; closed = true;
