@@ -1,6 +1,6 @@
 // Tuiles de choix : entraîneurs, mouvements, consignes et entraînement, façon carte.
 import Phaser from 'phaser';
-import { ITEMS, MOVES, STAFF } from '../game/logic.js';
+import { ITEMS, MOVES, STAFF, moveBase, movePrec } from '../game/logic.js';
 import { C, dec, fit, notchG, shade, txt, big } from './theme';
 import { itemIcon, moveIcon, portraitTex, TIER_COLOR, TIER_NAME } from './icons';
 import { pic } from '../art/canvas';
@@ -35,8 +35,8 @@ export function formula(scene: Phaser.Scene, x: number, y: number, base: number,
   const c = scene.add.container(x, y, [a, m, b]); c.setData('w', b.x + b.width); return c;
 }
 export function moveTile(scene: Phaser.Scene, x: number, y: number, w: number, h: number, k: string, lv: number, desc = true) {
-  const mv = (MOVES as any)[k], t = new Tile(scene, x, y, w, h, TIER_NAME[mv.tier] + (lv ? ` · niveau ${lv + 1}` : ''), mv.name, TIER_COLOR[mv.tier]), icon = Math.min(84, h * 0.38);
-  const f = formula(scene, 0, -h / 2 + 44 + icon + 18, mv.base + 10 * lv, mv.prec + 0.5 * lv, 16); f.x = -f.getData('w') / 2;
+  const mv = (MOVES as any)[k], t = new Tile(scene, x, y, w, h, 'Entraînement · niveau ' + (lv + 1) + ' vers ' + (lv + 2), mv.name, TIER_COLOR[mv.tier]), icon = Math.min(84, h * 0.38);
+  const f = formula(scene, 0, -h / 2 + 44 + icon + 18, moveBase(k, lv + 1), movePrec(k, lv + 1), 16); f.x = -f.getData('w') / 2;
   t.add([moveIcon(scene, 0, -h / 2 + 38 + icon / 2, k, icon), f]);
   if (desc) t.add(txt(scene, 0, h / 2 - 46, mv.desc, 13, C.cream2, { align: 'center', wordWrap: { width: w - 24 } }).setOrigin(0.5, 1).setLineSpacing(-3));
   return t;
