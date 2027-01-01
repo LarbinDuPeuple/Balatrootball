@@ -1,13 +1,12 @@
 // Écran titre, campagnes, collection et lancement d'une saison.
 import Phaser from 'phaser';
-import { newGame, booster, addMove, makeOffer, drawStarters, CAMPAIGNS, RULES, PLAYERS, STAFF, MOVES } from '../game/logic.js';
+import { newGame, makeOffer, drawStarters, CAMPAIGNS, RULES, PLAYERS, STAFF } from '../game/logic.js';
 import { loadProfile } from '../game/profile';
 import { loadRun, saveRun, clearRun } from '../game/save';
 import { S } from '../game/state';
 import { W, H, C, big, txt, fit, shade, notchG, panel, Button, modal, onUpdate } from '../ui/theme';
 import { setupCamera } from '../ui/screen';
 import { backdrop, burst, crt } from '../ui/backdrop';
-import { moveTile } from '../ui/tiles';
 import { CardView, cardTip } from '../ui/Card';
 import { soundButton } from '../ui/soundui';
 import { sound } from '../audio';
@@ -59,11 +58,11 @@ export class TitleScene extends Phaser.Scene {
     crt(this);
   }
 
-  /** Nouvelle saison : choix d'un mouvement, puis tirage au sort de l'effectif. */
+  /** Nouvelle saison : tirage au sort de l'effectif. */
   startSeason(campaign: string) {
     const prof = loadProfile();
     S.G = newGame(campaign, { coaches: prof.coaches, unlocked: prof.unlocked });
-    this.openMovePick();
+    this.openDraw(1);
   }
 
   /** Choix de la campagne : 9 campagnes, chacune se débloque en gagnant la précédente. */
@@ -118,42 +117,21 @@ export class TitleScene extends Phaser.Scene {
     layer.add(new Button(this, W / 2 + 562, 46, 44, 40, '×', C.red, () => { hideTip(this); close(); }, 24));
   }
 
-  /** Avant les joueurs : choisis 1 mouvement parmi 3 communs, avec un exemple pour comprendre. */
-  openMovePick() {
-    const pack: string[] = booster(3), { layer, close } = modal(this, 920, 600);
-    let chosen: string | null = null;
-    layer.add(txt(this, W / 2, 90, 'NOUVELLE SAISON · 1/2', 15, C.muted).setOrigin(0.5));
-    layer.add(big(this, W / 2, 122, 'Choisis ton mouvement', 28).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 152, 'Tu as déjà Frappe isolée, Passe courte et Une-deux. Ajoutes-en un.\nTon effectif sera tiré au sort pour pouvoir le jouer.', 17, C.cream2, { align: 'center' }).setOrigin(0.5, 0));
-    const tiles = pack.map((k, i) => {
-      const x = W / 2 - 280 + i * 280, tile = moveTile(this, x, 356, 232, 270, k, 0); tile.setScale(0, 1); layer.add(tile);
-      layer.add(txt(this, x, 508, (MOVES as any)[k].ex || '', 15, C.sky, { align: 'center', wordWrap: { width: 240 } }).setOrigin(0.5, 0).setLineSpacing(-3));
-      this.tweens.add({ targets: tile, scaleX: 1, duration: 240, delay: i * 140, ease: 'Back.out' });
-      tile.setInteractive({ useHandCursor: true }).on('pointerup', () => {
-        sound.play('choix', pack.indexOf(k)); chosen = k; tiles.forEach((tl, ii) => { const on = pack[ii] === k; tl.setOn(on); this.tweens.add({ targets: tl, y: on ? 346 : 356, duration: 120 }); });
-        go.setEnabled(true).setLabel('Tirer mon effectif');
-      });
-      return tile;
-    });
-    const go = new Button(this, W / 2, 604, 360, 54, 'Choisis un mouvement', C.gold, () => { if (!chosen) return; addMove(S.G, chosen, 0); close(); this.time.delayedCall(160, () => this.openDraw(chosen!, 1)); }, 23);
-    go.setEnabled(false); layer.add(go);
-  }
-
   /** Tirage au sort de l'effectif (14 joueurs classiques), avec un nouveau tirage gratuit. */
-  openDraw(move: string, redraws: number) {
-    const ids: string[] = drawStarters(move, loadProfile().unlocked) || S.G.squad;
+  openDraw(redraws: number) {
+    const ids: string[] = drawStarters(loadProfile().unlocked);
     S.G.squad = ids.slice(); S.G.starters = ids.slice();
     const { layer, close } = modal(this, 1236, 690);
-    layer.add(txt(this, W / 2, 36, 'NOUVELLE SAISON · 2/2', 14, C.muted).setOrigin(0.5));
+    layer.add(txt(this, W / 2, 36, 'NOUVELLE SAISON', 14, C.muted).setOrigin(0.5));
     layer.add(big(this, W / 2, 64, 'Tirage de ton effectif', 26).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 98, `2 gardiens, 4 défenseurs, 4 milieux, 4 attaquants. Tu pourras jouer ${(MOVES as any)[move].name}.`, 17, C.cream2).setOrigin(0.5));
+    layer.add(txt(this, W / 2, 98, '14 joueurs venus de 4 pays. Comme au poker, le pays fait la couleur et le poste fait la valeur.', 17, C.cream2).setOrigin(0.5));
     const order = ['GAR', 'DEF', 'MIL', 'ATT'], sorted = ids.slice().sort((a, b) => order.indexOf(P[a].pos) - order.indexOf(P[b].pos)), per = 7, gx = 164, sc = 1.24;
     sorted.forEach((id, i) => {
       const v = new CardView(this, W / 2 - (per - 1) * gx / 2 + (i % per) * gx, 232 + Math.floor(i / per) * 242, id);
       v.sway = false; v.setScale(0, sc); v.setAlpha(0); layer.add(v); tip(v, () => cardTip(id));
       this.time.delayedCall(250 + i * 80, () => { if (!v.active) return; sound.play(P[id].star ? 'legende' : 'carte', i % 7); this.cameras.main.shake(50, 0.0016); this.tweens.add({ targets: v, scaleX: sc, alpha: 1, duration: 220, ease: 'Back.out' }); if (P[id].star) burst(this, v.x, v.y, [C.gold, C.cream], 60); });
     });
-    const again = new Button(this, W / 2 - 190, 652, 340, 50, redraws ? `Nouveau tirage (${redraws})` : 'Plus de nouveau tirage', C.sky, () => { hideTip(this); close(); this.time.delayedCall(160, () => this.openDraw(move, redraws - 1)); }, 21);
+    const again = new Button(this, W / 2 - 190, 652, 340, 50, redraws ? `Nouveau tirage (${redraws})` : 'Plus de nouveau tirage', C.sky, () => { hideTip(this); close(); this.time.delayedCall(160, () => this.openDraw(redraws - 1)); }, 21);
     const go = new Button(this, W / 2 + 190, 652, 340, 50, 'Commencer la saison', C.gold, () => {
       makeOffer(S.G); saveRun(S.G, 'match'); hideTip(this); close();
       this.cameras.main.fadeOut(250, 11, 13, 26); this.time.delayedCall(260, () => this.scene.start('match'));

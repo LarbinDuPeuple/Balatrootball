@@ -1,14 +1,14 @@
 // Écran de match : barre latérale de calcul, entraîneurs et consignes, terrain, mouvements et main de cartes.
 import Phaser from 'phaser';
 import {
-  STAFF_SLOTS, stageOf, seasonLength, campaignUnlocks, coachUnlocks, itemsAllowed, RULES, STAFF, ITEMS, MOVES, PLAYERS, CLUBS, newMatch, evaluate, playAction, changeCards, useItem,
-  settle, makeOffer, fatigueLimit, wallNow, winMargin,
+  STAFF_SLOTS, stageOf, seasonLength, campaignUnlocks, coachUnlocks, itemsAllowed, RULES, STAFF, ITEMS, MOVES, MOVE_KEYS, moveBase, movePrec, PLAYERS, CLUBS, newMatch, evaluate, playAction, changeCards, useItem,
+  settle, makeOffer, wallNow, winMargin,
 } from '../game/logic.js';
 import { Pitch, PITCH_W, PITCH_H } from '../art/pitch';
 import { S } from '../game/state';
 import { loadProfile, saveProfile } from '../game/profile';
 import { saveRun, clearRun } from '../game/save';
-import { W, H, C, hex, num, shade, txt, big, panel, notchG, tag, fit, Button, modal, floatText, fmt, dec } from '../ui/theme';
+import { W, H, C, hex, num, shade, txt, big, panel, notchG, tag, fit, Button, modal, floatText, fmt, nb, pr } from '../ui/theme';
 import { setupCamera } from '../ui/screen';
 import { backdrop, burst, crt } from '../ui/backdrop';
 import { CardView, shortName, cardTip } from '../ui/Card';
@@ -76,7 +76,7 @@ export class MatchScene extends Phaser.Scene {
     ([[IN - 2, C.sky], [SB_X + SB_W - 128, C.red]] as const).forEach(([x, c]) => { notchG(g, x, 372, 116, 54, 8, C.edge); notchG(g, x + 3, 375, 110, 48, 6, shade(c, -0.3)); notchG(g, x + 3, 375, 110, 42, 6, c); g.fillStyle(0xffffff, 0.25).fillRect(x + 9, 377, 98, 3); });
     const st = { stroke: hex(C.edge), strokeThickness: 6 };
     u.chips = big(this, SB_X + 70, 397, '0', 21, C.cream, st).setOrigin(0.5); big(this, mid, 397, '×', 18, C.cream).setOrigin(0.5); u.mult = big(this, SB_X + SB_W - 70, 397, '0', 21, C.cream, st).setOrigin(0.5);
-    txt(this, SB_X + 70, 428, 'force + base', 13, C.muted).setOrigin(0.5, 0); txt(this, SB_X + SB_W - 70, 428, 'précision', 13, C.muted).setOrigin(0.5, 0);
+    txt(this, SB_X + 70, 428, 'base + force', 13, C.muted).setOrigin(0.5, 0); txt(this, SB_X + SB_W - 70, 428, 'précision', 13, C.muted).setOrigin(0.5, 0);
     notchG(g, SB_X + 12, 450, SB_W - 24, 42, 8, C.edge);
     u.danger = big(this, mid, 470, '0', 23, C.gold, st).setOrigin(0.5);
     u.verdict = txt(this, mid, 494, '', 14, C.muted).setOrigin(0.5, 0);
@@ -89,8 +89,8 @@ export class MatchScene extends Phaser.Scene {
     u.syn = txt(this, SB_X + SB_W - 14, 630, '', 15, C.gold).setOrigin(1, 0);
     const zone = (y: number, h: number) => this.add.rectangle(SB_X, y, SB_W, h, 0, 0).setOrigin(0);
     if (M.rule) tip(zone(16, 80), () => ({ title: (RULES as any)[M.rule].name, sub: 'Règle de ce match', lines: [(RULES as any)[M.rule].desc], accent: C.red }));
-    tip(zone(108, 88), () => ({ title: 'Mur du gardien', lines: ['Danger à atteindre pour marquer 1 but.', 'Un tir arrêté use le mur pour le suivant.', 'Le reste plus un mur entier : doublé.'] }));
-    tip(zone(312, 208), () => ({ title: 'Calcul du danger', lines: ['(force des joueurs + base du mouvement) × précision.', ...(this.lastSyn.length ? this.lastSyn : ['Club, nation, génération, styles et entraîneurs ajoutent des bonus.'])], accent: C.sky }));
+    tip(zone(108, 88), () => ({ title: 'Mur du gardien', lines: ['Danger à atteindre pour marquer 1 but.', 'Un tir arrêté use le mur pour le suivant.', '10 fois le mur entier : 1 but de plus. 100 fois : encore 1.'] }));
+    tip(zone(312, 208), () => ({ title: 'Calcul du danger', lines: ['(base de la combinaison + force des joueurs qui comptent) × précision.', 'Les entraîneurs et les stars ajoutent de la précision ou la multiplient.', ...this.lastSyn], accent: C.sky }));
     tip(zone(622, 82), () => ({ title: 'Bonus de l\'action', lines: this.lastSyn.length ? this.lastSyn : ['Aucun bonus'], accent: C.gold }));
     soundButton(this, SB_X + SB_W - 34, 674);
   }
@@ -101,6 +101,7 @@ export class MatchScene extends Phaser.Scene {
       const x = RX + i * 120, k = G.staff[i];
       if (!k) { this.slot(x, 16, 112, 96, 'Entraîneur\nplace libre'); continue; }
       const st = (STAFF as any)[k];
+      (this.ui.staffX ||= {})[k] = x + 56;
       panel(this, x, 16, 112, 96, shade(STAFF_TIER_COLOR[st.tier], -0.7), STAFF_TIER_COLOR[st.tier]);
       staffIcon(this, x + 56, 53, k, 62);
       fit(txt(this, x + 56, 88, st.name, 14, C.cream).setOrigin(0.5, 0), 102);
@@ -140,14 +141,16 @@ export class MatchScene extends Phaser.Scene {
 
   buildMoves() {
     const G = S.G;
-    panel(this, 806, 124, 458, 272); tag(this, 820, 131, `Tes mouvements ${G.moves.length}/6`);
-    this.ui.moveRows = G.moves.map((k: string, i: number) => {
-      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, y = 157 + i * 39, g = this.add.graphics();
-      moveIcon(this, 838, y + 17, k, 34);
-      const name = fit(txt(this, 864, y + 5, mv.name + (lv ? `  niv. ${lv + 1}` : ''), 18, C.cream), 250);
-      const f = formula(this, 0, y + 17, mv.base + 10 * lv, mv.prec + 0.5 * lv, 15); f.x = 1242 - f.getData('w');
-      tip(this.add.rectangle(818, y, 434, 35, 0, 0).setOrigin(0), () => moveTip(k, lv));
-      return { k, y, g, name };
+    panel(this, 806, 124, 458, 272); tag(this, 820, 130, 'Combinaisons');
+    txt(this, 1250, 132, 'base × précision', 13, C.muted).setOrigin(1, 0);
+    this.ui.moveRows = [...MOVE_KEYS].reverse().map((k: string, i: number) => {
+      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, y = 154 + i * 24, g = this.add.graphics();
+      moveIcon(this, 832, y + 11, k, 20);
+      const name = fit(txt(this, 848, y + 2, mv.name, 16, C.cream), 160);
+      const lvT = txt(this, 1030, y + 3, lv ? `niv. ${lv + 1}` : '', 14, C.gold).setOrigin(0.5, 0);
+      const f = formula(this, 0, y + 11, moveBase(k, lv), movePrec(k, lv), 14); f.x = 1244 - f.getData('w');
+      tip(this.add.rectangle(818, y, 434, 22, 0, 0).setOrigin(0), () => moveTip(k, G.levels[k] || 0));
+      return { k, y, g, name, lvT };
     });
   }
 
@@ -180,7 +183,7 @@ export class MatchScene extends Phaser.Scene {
       delay += 80;
       v.setInteractive({ useHandCursor: true });
       v.on('pointerover', (p: Phaser.Input.Pointer) => { v.hovered = true; if (!p.wasTouch) sound.play('survol'); }); v.on('pointerout', () => { v.hovered = false; });
-      tip(v, () => cardTip(v.id, [`Fatigue : ${S.M.fatigue[v.id] || 0} action(s) sur ${fatigueLimit(S.G, S.M)}`]));
+      tip(v, () => cardTip(v.id));
       v.on('pointerup', () => { if (!wasLongPress(v)) this.toggle(v.id); });
       keep.push(v);
     });
@@ -191,7 +194,6 @@ export class MatchScene extends Phaser.Scene {
       const k = i - (n - 1) / 2;
       v.setHome(HAND_CX + k * gap, HAND_Y + k * k * 1.3, k * 0.02);
       v.setDepth(10 + i);
-      v.setFatigue(M.fatigue[v.id] || 0, fatigueLimit(S.G, S.M));
     });
   }
 
@@ -210,8 +212,8 @@ export class MatchScene extends Phaser.Scene {
     const ev: any = this.sel.length ? evaluate(this.sel, M, G) : null;
     // le mur tient compte des cartes choisies (pouvoirs, trios, consignes)
     const wall = ev ? ev.wall : wallNow(M, G), need = Math.max(1, wall - (M.wear || 0));
-    u.wall.setText(String(need));
-    u.wall2.setText(`${M.wear ? `usé de ${Math.min(M.wear, wall)} sur ${wall}` : 'mur entier'} · doublé à ${need + wall}`);
+    fit(u.wall.setText(nb(need)), 150);
+    fit(u.wall2.setText(`${M.wear ? `usé de ${nb(Math.min(M.wear, wall))} sur ${nb(wall)}` : 'mur entier'} · 2 buts à ${nb(Math.max(need, wall * 10))}`), SB_W - 20);
     const b = u.bar as Phaser.GameObjects.Graphics, n = 12, left = Math.ceil(need / wall * n), hit = ev ? Math.floor(Math.min(1, ev.danger / need) * left) : 0; b.clear();
     for (let i = 0; i < n; i++) { const x = IN + i * 21; b.fillStyle(C.edge, 1).fillRect(x - 1, 145, 21, 26); const on = i < left, c = on ? (i >= left - hit ? C.gold : 0xc96a48) : C.panel2; b.fillStyle(shade(c, -0.3), 1).fillRect(x + 1, 147, 18, 22); b.fillStyle(c, on ? 1 : 0.4).fillRect(x + 1, 147, i % 2 ? 18 : 11, 9).fillRect(x + 1, 158, i % 2 ? 9 : 18, 9); }
     u.gUs.setText(String(M.goals)); u.gOpp.setText(String(M.oppGoals));
@@ -221,26 +223,38 @@ export class MatchScene extends Phaser.Scene {
     for (let i = 0; i < tot; i++) { const x = IN + 8 + i * step, on = i < M.poss; pg.fillStyle(C.edge, 1).fillCircle(x, 583, 10); pg.fillStyle(on ? C.cream : C.panel2, 1).fillCircle(x, 583, 8); if (on) pg.fillStyle(C.edge, 1).fillRect(x - 2, 581, 4, 4).fillRect(x - 7, 579, 2, 3).fillRect(x + 5, 579, 2, 3).fillRect(x - 1, 589, 3, 2); }
     u.chg.setText(String(M.changes)); u.budget.setText(fmt(G.budget));
     u.deckN.setText(String(M.deck.length)); u.deck.setText(`Pioche ${M.deck.length} · Défausse ${M.discard.length}`);
-    u.out.setText(M.out.length ? `Au repos : ${M.out.map((id: string) => shortName(player(id))).join(', ')}` : '');
+    u.out.setText(M.out.length ? `Hors du match : ${M.out.map((id: string) => shortName(player(id))).join(', ')}` : '');
+    this.hints(ev);
     this.showCalc(ev);
     sound.stadium(true, miss ? Math.min(1, 1 - (M.poss - 1) / Math.max(1, M.possStart - 1)) : 0.6); // la foule monte quand les possessions fondent
     u.moveRows.forEach((r: any) => {
       const on = !!ev && r.k === ev.move;
-      r.g.clear(); notchG(r.g, 818, r.y, 434, 35, 6, on ? 0x2f7a48 : C.panel2, on ? 1 : 0.55); if (on) r.g.lineStyle(2, C.green, 1).strokeRect(821, r.y + 3, 428, 29);
+      r.g.clear(); notchG(r.g, 818, r.y, 434, 22, 4, on ? 0x2f7a48 : C.panel2, on ? 1 : 0.45); if (on) r.g.lineStyle(2, C.green, 1).strokeRect(820, r.y + 1, 430, 20);
       r.name.setColor(hex(on ? C.gold : C.cream));
     });
     u.btnPlay.setEnabled(this.sel.length > 0 && !this.busy).setLabel(this.sel.length ? `Jouer l'action (${this.sel.length})` : 'Jouer l\'action');
-    u.btnChange.setEnabled(this.sel.length > 0 && this.sel.length <= 4 && M.changes > 0 && !this.busy).setLabel(`Changement (${M.changes})`);
+    u.btnChange.setEnabled(this.sel.length > 0 && M.changes > 0 && !this.busy).setLabel(`Changement (${M.changes})`);
   }
 
   showCalc(ev: any) {
     const u = this.ui, small = (t: any) => fit(t, 104);
     this.lastSyn = ev ? ev.syn : [];
     if (!ev) { fit(u.move.setText('Choisis 1 à 5 joueurs').setColor(hex(C.muted)), SB_W - 28); u.chips.setText('0'); u.mult.setText('0'); u.danger.setText('0'); u.verdict.setText(''); u.syn.setText(''); return; }
-    fit(u.move.setText(ev.move ? (MOVES as any)[ev.move].name + (ev.lv ? ` niv. ${ev.lv + 1}` : '') : 'Aucun mouvement').setColor(hex(ev.move ? C.sky : C.red)), SB_W - 28);
-    small(u.chips.setText(String(ev.sum + ev.base))); small(u.mult.setText(dec(ev.prec))); fit(u.danger.setText(String(ev.danger)), 240);
-    fit(u.verdict.setText(!ev.move ? 'Aucun de tes mouvements ne correspond' : ev.blocked ? ev.blocked : ev.goals === 2 ? 'DOUBLÉ !' : ev.goals ? 'BUT !' : `Arrêté, il faut ${ev.need}`).setColor(hex(ev.goals ? C.green : C.muted)), SB_W - 28);
+    fit(u.move.setText((MOVES as any)[ev.move].name + (ev.lv ? ` niv. ${ev.lv + 1}` : '') + ` · ${ev.scoring.length} compte${ev.scoring.length > 1 ? 'nt' : ''}`).setColor(hex(C.sky)), SB_W - 28);
+    // avant de jouer, on montre la combinaison seule : le reste se découvre au décompte
+    small(u.chips.setText(nb(ev.base))); small(u.mult.setText(pr(movePrec(ev.move, ev.lv)))); fit(u.danger.setText('?'), 240);
+    fit(u.verdict.setText(ev.blocked ? ev.blocked : `Il faut ${nb(ev.need)} pour marquer`).setColor(hex(C.muted)), SB_W - 28);
     u.syn.setText(ev.syn.length ? `${ev.syn.length} bonus` : '');
+  }
+
+  /** Les joueurs de la main du même pays qu'un joueur choisi s'allument ; ceux qui ne comptent pas pâlissent. */
+  hints(ev: any) {
+    const nats = new Set(this.sel.map(id => player(id).nat));
+    this.views.forEach(v => {
+      const picked = this.sel.includes(v.id);
+      v.setHint(!picked && nats.has(v.p.nat));
+      v.setAlpha(picked && ev && !ev.scoring.includes(v.id) ? 0.6 : 1);
+    });
   }
 
   update(time: number, dt: number) {
@@ -259,8 +273,8 @@ export class MatchScene extends Phaser.Scene {
     add(fit(txt(this, cx, top + 100, `Olympique contre ${M.opp}`, 23).setOrigin(0.5), 600));
     const goal = M.oppGoals + winMargin(M);
     add(txt(this, cx, top + 134, `${M.opp} annonce ${M.oppGoals} but${M.oppGoals > 1 ? 's' : ''}. Marques-en ${goal} en ${M.poss} possessions.`, 17, C.cream2).setOrigin(0.5));
-    add(txt(this, cx, top + 160, `Mur du gardien : ${wallNow(M, G)}. Chaque tir arrêté l'use jusqu'au but.`, 17, C.cream2).setOrigin(0.5));
-    if (M.ossature) add(txt(this, cx, top + 184, `Ossature ${M.ossature} : +1 possession`, 15, C.green).setOrigin(0.5));
+    add(txt(this, cx, top + 160, `Mur du gardien : ${nb(wallNow(M, G))}. 10 fois le mur : un but de plus.`, 17, C.cream2).setOrigin(0.5));
+    if (M.ossature) add(txt(this, cx, top + 184, `Noyau ${M.ossature} (7 joueurs ou plus) : +1 possession`, 15, C.green).setOrigin(0.5));
     if (boss) {
       const r = (RULES as any)[M.rule], coach = s.coach && r.unlock;
       add(panel(this, cx - 280, top + 206, 560, 92, shade(C.red, -0.6), C.red));
@@ -284,49 +298,63 @@ export class MatchScene extends Phaser.Scene {
 
   change() {
     if (this.busy) return;
-    if (changeCards(this.sel.slice(), S.M)) { this.sel = []; this.syncHand(); this.refresh(); }
+    if (changeCards(this.sel.slice(), S.M, S.G)) { this.sel = []; this.syncHand(); this.refresh(); }
   }
 
   play() {
     if (this.busy || !this.sel.length) return;
     const G = S.G, M = S.M, u = this.ui, ev: any = evaluate(this.sel, M, G), ids = this.sel.slice();
     this.busy = true; this.refresh();
-    const views: CardView[] = ev.ordered.map((id: string) => this.views.find(v => v.id === id)!);
-    const pop = (t: any, k: number) => this.tweens.add({ targets: t, scale: t.scale * k, duration: 85, yoyo: true });
-    // 1. décompte carte par carte
-    let sum = 0, step = 0;
-    u.chips.setText('0'); u.mult.setText('0'); u.danger.setText('0');
-    views.forEach((v, i) => {
-      this.time.delayedCall(260 * i, () => {
-        sound.play('force', i); sum += ev.forces[v.id]; fit(u.chips.setText(String(sum)), 104);
-        pop(v, 1.14); pop(u.chips, 1.25);
-        floatText(this, v.x, v.y - 112, '+' + ev.forces[v.id], C.sky, 22);
-        if (ev.powers.includes(v.id)) {
-          // pouvoir de star : la carte s'illumine et annonce son effet
-          this.time.delayedCall(110, () => floatText(this, Phaser.Math.Clamp(v.x, 420, 1150), v.y - 150, '★ ' + v.p.power.name, C.gold, 16));
-          sound.play('star');
-          const halo = this.add.image(v.x, v.y, 'lueur').setTint(C.gold).setDisplaySize(330, 400).setDepth(v.depth - 1).setBlendMode(Phaser.BlendModes.ADD);
-          this.tweens.add({ targets: halo, alpha: 0, scale: halo.scale * 1.4, duration: 560, onComplete: () => halo.destroy() });
+    const view = (id: string) => this.views.find(v => v.id === id)!;
+    const pop = (t: any, k: number) => { this.tweens.killTweensOf(t); t.setScale(1); this.tweens.add({ targets: t, scale: k, duration: 85, yoyo: true }); };
+    // les joueurs qui ne comptent pas s'effacent, ceux qui comptent montent
+    ev.ordered.forEach((id: string) => { const v = view(id); if (!ev.scoring.includes(id)) this.tweens.add({ targets: v, alpha: 0.35, duration: 200 }); });
+    // décompte étape par étape, de plus en plus vite quand il y en a beaucoup
+    const steps = ev.steps, gap = Math.max(55, Math.min(300, 3500 / steps.length));
+    let t = 0, si = 0;
+    const show = (st: any) => { small(u.chips.setText(nb(st.chips))); small(u.mult.setText(pr(st.prec))); };
+    const small = (o: any) => fit(o, 104);
+    steps.forEach((st: any, i: number) => {
+      this.time.delayedCall(t, () => {
+        show(st);
+        if (st.src === 'move') { sound.play('precision'); pop(u.chips, 1.2); pop(u.mult, 1.2); floatText(this, SB_X + SB_W / 2, 336, st.label, C.sky, 20); return; }
+        const isX = /précision x/.test(st.label), isPrec = /précision/.test(st.label);
+        if (st.id) {
+          const v = view(st.id);
+          if (v) {
+            if (!st.power && !st.k && !st.star && st.src === 'card') { sound.play('force', Math.min(7, si++)); this.tweens.killTweensOf(v); v.setScale(1); this.tweens.add({ targets: v, scale: 1.14, duration: 90, yoyo: true }); }
+            const col = isX ? C.red : isPrec ? C.orange : C.sky, txtL = st.power ? '★ ' + st.label : st.label;
+            floatText(this, Phaser.Math.Clamp(v.x, 380, 1180), v.y - 112 - (st.src === 'card' && !st.power && !st.star ? 0 : 30), txtL, col, isX ? 22 : 18);
+            if (st.power || st.star) {
+              sound.play('star');
+              const halo = this.add.image(v.x, v.y, 'lueur').setTint(C.gold).setDisplaySize(330, 400).setDepth(v.depth - 1).setBlendMode(Phaser.BlendModes.ADD);
+              this.tweens.add({ targets: halo, alpha: 0, scale: halo.scale * 1.4, duration: 460, onComplete: () => halo.destroy() });
+            }
+          }
         }
+        if (st.k && u.staffX?.[st.k] !== undefined) {
+          // l'entraîneur qui agit se soulève en haut de l'écran
+          const x = u.staffX[st.k]; floatText(this, x, 122, st.label, isX ? C.red : C.orange, isX ? 20 : 16); sound.play('bonus', i % 6);
+          const flash = this.add.rectangle(x, 64, 112, 96, C.gold, 0.35).setDepth(5).setBlendMode(Phaser.BlendModes.ADD); this.tweens.add({ targets: flash, alpha: 0, duration: 300, onComplete: () => flash.destroy() });
+        } else if (st.src === 'item' || st.src === 'rule') { floatText(this, RX + 240, 180 + (i % 4) * 30, st.label, st.src === 'rule' ? C.red : C.gold, 15); sound.play(st.src === 'rule' ? 'refus' : 'bonus', i % 6); }
+        if (isX) pop(u.mult, 1.35); else if (isPrec) pop(u.mult, 1.2); else pop(u.chips, 1.2);
       });
-      step = 260 * (i + 1);
+      t += st.src === 'move' ? 500 : gap;
     });
-    // 2. base du mouvement et bonus
-    this.time.delayedCall(step, () => { sound.play('force', views.length); fit(u.chips.setText(String(ev.sum + ev.base)), 104); pop(u.chips, 1.3); });
-    const gap = Math.min(220, 1500 / Math.max(1, ev.syn.length)); // beaucoup de bonus : ils défilent plus vite
-    ev.syn.forEach((s: string, i: number) => this.time.delayedCall(step + gap * (i + 1), () => { sound.play(s.startsWith('Ego :') ? 'refus' : 'bonus', i); floatText(this, RX + 240, 180 + (i % 5) * 30, s, s.startsWith('Ego :') ? C.red : C.gold, 14); }));
-    step += gap * (ev.syn.length + 1);
-    // 3. précision et danger
-    this.time.delayedCall(step, () => {
-      sound.play('precision'); this.time.delayedCall(90, () => sound.play('danger', ev.danger >= ev.need ? 1 : 0));
-      fit(u.mult.setText(dec(ev.prec)), 104); pop(u.mult, 1.35);
-      const counter = { v: 0 }, hot = ev.danger >= ev.need;
-      this.tweens.add({ targets: counter, v: ev.danger, duration: 500, ease: 'Cubic.out', onUpdate: () => fit(u.danger.setText(String(Math.round(counter.v))), 240),
-        onComplete: () => { pop(u.danger, 1.3); this.cameras.main.shake(120, Math.min(0.012, ev.danger / 400000)); if (hot) burst(this, SB_X + SB_W / 2, 470, [C.gold, C.red, C.orange], 26); } });
+    // danger final
+    this.time.delayedCall(t + 100, () => {
+      sound.play('precision'); this.time.delayedCall(90, () => sound.play('danger', ev.goals ? 1 : 0));
+      const counter = { v: 0 }, hot = ev.goals > 0;
+      this.tweens.add({ targets: counter, v: ev.danger, duration: 600, ease: 'Cubic.out', onUpdate: () => fit(u.danger.setText(nb(counter.v)), 240),
+        onComplete: () => {
+          pop(u.danger, 1.35); this.cameras.main.shake(140, Math.min(0.014, 0.002 + Math.log10(1 + ev.danger) / 600));
+          fit(u.verdict.setText(ev.blocked ? ev.blocked : ev.goals > 1 ? `${ev.goals} BUTS !` : ev.goals ? 'BUT !' : `Arrêté, il fallait ${nb(ev.need)}`).setColor(hex(ev.goals ? C.green : C.muted)), SB_W - 28);
+          if (hot) burst(this, SB_X + SB_W / 2, 470, [C.gold, C.red, C.orange], 26 * ev.goals);
+        } });
     });
-    step += 640;
-    // 4. action sur le terrain puis résultat
-    this.time.delayedCall(step, () => { const res: any = playAction(ids, M, G); this.pitch.play(ev.ordered, res.scored, () => this.result(res)); });
+    t += 900;
+    // action sur le terrain puis résultat
+    this.time.delayedCall(t, () => { this.views.forEach(v => v.setAlpha(1)); const res: any = playAction(ids, M, G); this.pitch.play(ev.ordered, res.scored, () => this.result(res)); });
   }
 
   /** Bannière de but : le buteur traverse l'écran sur les couleurs de son club. */
@@ -352,7 +380,7 @@ export class MatchScene extends Phaser.Scene {
     if (scored) {
       const nm = shortName(player(res.scorer)), lines = [`${nm} ne tremble pas !`, `Quelle frappe de ${nm} !`, `${nm} exulte !`, `${nm} fait lever le stade !`];
       sound.play('but', res.scored); sound.cheer('but', res.scored > 1 ? 1.15 : 1); this.cameras.main.shake(300, 0.011);
-      this.goalBanner(res.scorer, res.scored > 2 ? 'TRIPLÉ !' : res.scored === 2 ? 'DOUBLÉ !' : 'BUT !', res.scored > 1 ? `Le stade explose pour ${nm} !` : lines[Math.floor(Math.random() * lines.length)]);
+      this.goalBanner(res.scorer, res.scored > 4 ? 'MANITA !' : res.scored === 4 ? 'QUADRUPLÉ !' : res.scored === 3 ? 'TRIPLÉ !' : res.scored === 2 ? 'DOUBLÉ !' : 'BUT !', res.scored > 1 ? `Le stade explose pour ${nm} !` : lines[Math.floor(Math.random() * lines.length)]);
       this.tweens.add({ targets: this.ui.gUs, scale: 1.8, duration: 150, yoyo: true, ease: 'Back.out' });
     } else {
       this.cameras.main.shake(100, 0.003);
@@ -424,6 +452,7 @@ export class MatchScene extends Phaser.Scene {
     return [
       ['Matchs gagnés', `${G.history.filter((h: any) => h.won).length} / ${seasonLength(G)}`],
       ['Meilleur buteur', top ? `${player(top[0]).name} (${top[1]})` : 'personne'],
+      ['Plus gros danger', nb(G.best || 0)],
       ['Budget final', fmt(G.budget)],
     ];
   }

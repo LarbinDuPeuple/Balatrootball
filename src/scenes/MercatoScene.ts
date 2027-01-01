@@ -2,11 +2,11 @@
 import Phaser from 'phaser';
 import {
   stageOf, seasonLength, RULES, STAFF, STAFF_SLOTS, MOVES, PLAYERS, PACKS, MAX_SQUAD, MIN_SQUAD, money, packContent, sellStaffValue, sellStaff, sellPlayer, staffCost, hasStaff, makeOffer, rerollCost, sellValue,
-  addMove, removeMove, movePrice, wageTotal, MOVE_SLOTS, shortName,
+  train, movePrice, moveBase, movePrec, MOVE_KEYS, wageTotal, shortName,
 } from '../game/logic.js';
 import { S } from '../game/state';
 import { saveRun } from '../game/save';
-import { W, C, shade, txt, big, panel, notchG, tag, fit, Button, modal, floatText, fmt, dec } from '../ui/theme';
+import { W, C, shade, txt, big, panel, notchG, tag, fit, Button, modal, floatText, fmt, dec, nb } from '../ui/theme';
 import { setupCamera } from '../ui/screen';
 import { backdrop, burst, crt } from '../ui/backdrop';
 import { CardView, cardTip } from '../ui/Card';
@@ -59,7 +59,7 @@ export class MercatoScene extends Phaser.Scene {
     add(panel(this, SB_X, 208, SB_W, 132, s.boss ? shade(C.red, -0.6) : C.panel, s.boss ? C.red : C.panel2)); add(tag(this, IN, 215, 'Prochain match', s.boss ? C.red : C.panel2));
     add(txt(this, SB_X + SB_W - 14, 217, `${G.stage + 1}/${seasonLength(G)}`, 15, C.muted).setOrigin(1, 0));
     add(fit(txt(this, IN, 241, boss ? boss.club : `${s.comp} · ${s.label}`, 19, C.cream), SB_W - 28));
-    add(txt(this, IN, 267, `Mur ${s.wall}`, 17, C.gold)); add(txt(this, SB_X + SB_W - 14, 267, `il annonce ${s.opp} but${s.opp > 1 ? 's' : ''}`, 15, C.cream2).setOrigin(1, 0));
+    add(txt(this, IN, 267, `Mur ${nb(s.wall)}`, 17, C.gold)); add(txt(this, SB_X + SB_W - 14, 267, `il annonce ${s.opp} but${s.opp > 1 ? 's' : ''}`, 15, C.cream2).setOrigin(1, 0));
     add(txt(this, IN, 292, boss ? `${boss.name} : ${boss.desc}` : s.boss ? 'Match spécial, avec une règle surprise' : 'Match sans règle spéciale', 14, s.boss ? C.gold : C.muted, { wordWrap: { width: SB_W - 28 } }).setLineSpacing(-3));
     add(panel(this, SB_X, 352, SB_W, 144)); add(tag(this, IN, 359, `Entraîneurs ${G.staff.length}/${STAFF_SLOTS}`));
     for (let i = 0; i < STAFF_SLOTS; i++) {
@@ -84,7 +84,7 @@ export class MercatoScene extends Phaser.Scene {
     // ----- boutique : 2 entraîneurs + 2 mouvements
     add(panel(this, RX, 16, 952, 338)); add(tag(this, RX + 14, 23, 'Boutique'));
     const cx = (i: number) => RX + 124 + i * 235, cy = 172, tw = 196, th = 250, full = (n: boolean, s2: string) => n ? s2 : null;
-    const noStaff = full(G.staff.length >= STAFF_SLOTS, '5 entraîneurs max'), noMove = full(G.moves.length >= MOVE_SLOTS, '6 mouvements max');
+    const noStaff = full(G.staff.length >= STAFF_SLOTS, '5 entraîneurs max'), noMove = null;
     const sold = (x: number, label: string) => { add(notchG(this.add.graphics(), x - tw / 2, cy - th / 2 + 8, tw, th, 9, C.edge, 0.45)); add(big(this, x, cy + 6, label, 24, C.green).setOrigin(0.5).setAngle(-8)); };
     G.offer.staff.forEach((k: string | null, i: number) => {
       const x = cx(i); if (!k) return sold(x, 'Signé !');
@@ -92,9 +92,9 @@ export class MercatoScene extends Phaser.Scene {
       add(new Button(this, x, 326, 170, 36, noStaff || fmt(cost), C.gold, () => this.buy(cost, () => { G.staff.push(k); G.offer.staff[i] = null; }, x, 230), noStaff ? 15 : 20)).setEnabled(G.budget >= cost && !noStaff);
     });
     G.offer.moves.forEach((o: any, i: number) => {
-      const x = cx(2 + i); if (!o) return sold(x, 'Acheté !');
-      const cost = movePrice(o.k, o.lv); tip(add(moveTile(this, x, cy + 6, tw, th, o.k, o.lv)), () => moveTip(o.k, o.lv));
-      add(new Button(this, x, 326, 170, 36, noMove || fmt(cost), C.gold, () => this.buy(cost, () => { addMove(G, o.k, o.lv); G.offer.moves[i] = null; }, x, 230), noMove ? 15 : 20)).setEnabled(G.budget >= cost && !noMove);
+      const x = cx(2 + i); if (!o) return sold(x, 'Entraîné !');
+      const cost = movePrice(o.k), lv = G.levels[o.k] || 0; tip(add(moveTile(this, x, cy + 6, tw, th, o.k, lv)), () => { const t = moveTip(o.k, lv); return { ...t, lines: [...t.lines, 'Une séance : la combinaison gagne 1 niveau'] }; });
+      add(new Button(this, x, 326, 170, 36, noMove || fmt(cost), C.gold, () => this.buy(cost, () => { train(G, o.k); G.offer.moves[i] = null; }, x, 230), noMove ? 15 : 20)).setEnabled(G.budget >= cost && !noMove);
     });
 
     // ----- boosters
@@ -111,15 +111,14 @@ export class MercatoScene extends Phaser.Scene {
       if (b.enabled) pc.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(pc)) open(); });
     });
 
-    // ----- mes mouvements
-    add(panel(this, RX, 610, 952, 94)); add(tag(this, RX + 14, 616, `Tes mouvements ${G.moves.length}/${MOVE_SLOTS}`));
-    G.moves.forEach((k: string, i: number) => {
-      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, x = RX + 14 + i * 155, y = 641, col = TIER_COLOR[mv.tier];
-      add(notchG(notchG(this.add.graphics(), x, y, 148, 56, 6, shade(col, -0.3)), x + 2, y + 2, 144, 52, 5, shade(col, -0.68)));
-      add(moveIcon(this, x + 29, y + 28, k, 44)); add(txt(this, x + 55, y + 18, mv.name, 13, C.cream, { wordWrap: { width: 74 } }).setLineSpacing(-5).setOrigin(0, 0.5));
-      const f = add(formula(this, x + 55, y + 43, mv.base + 10 * lv, mv.prec + 0.5 * lv, 14)); if (f.getData('w') > 84) f.setScale(84 / f.getData('w'));
-      add(tip(this.add.rectangle(x, y, 122, 56, 0, 0).setOrigin(0), () => { const t = moveTip(k, lv); return { ...t, lines: [...t.lines, 'Bouton × : retirer ce mouvement'] }; }));
-      if (G.moves.length > 1) add(new Button(this, x + 135, y + 13, 20, 18, '×', C.red, () => this.confirmMove(k), 15));
+    // ----- mes combinaisons et leurs niveaux
+    add(panel(this, RX, 610, 952, 94)); add(tag(this, RX + 14, 616, 'Tes combinaisons'));
+    MOVE_KEYS.forEach((k: string, i: number) => {
+      const mv = (MOVES as any)[k], lv = G.levels[k] || 0, x = RX + 12 + i * 93.6, y = 641, col = TIER_COLOR[mv.tier];
+      add(notchG(notchG(this.add.graphics(), x, y, 88, 56, 5, shade(col, lv ? 0 : -0.3)), x + 2, y + 2, 84, 52, 4, shade(col, -0.68)));
+      add(moveIcon(this, x + 17, y + 17, k, 26)); add(txt(this, x + 60, y + 17, lv ? `niv. ${lv + 1}` : 'niv. 1', 14, lv ? C.gold : C.muted).setOrigin(0.5));
+      add(fit(txt(this, x + 44, y + 42, mv.name, 13, C.cream).setOrigin(0.5), 80));
+      add(tip(this.add.rectangle(x, y, 88, 56, 0, 0).setOrigin(0), () => moveTip(k, lv)));
     });
   }
 
@@ -129,7 +128,7 @@ export class MercatoScene extends Phaser.Scene {
       const star = this.add.image(0, -16 * k, portraitTex(this, 'j', ['kylian-mbappe', 'zinedine-zidane', 'lionel-messi', 'erling-haaland', 'ronaldinho'][S.G.stage % 5])).setDisplaySize(78 * k, 87 * k).setTint(0x1a1030);
       return [notchG(this.add.graphics(), -42 * k, -62 * k, 84 * k, 93 * k, 6, C.gold), star, big(this, 0, -14 * k, '?', 34 * k, C.gold).setOrigin(0.5)];
     }
-    if (kind === 'entrainement') return [moveIcon(this, -14 * k, -26 * k, S.G.moves[0], Math.round(56 * k)).setAngle(-9), moveIcon(this, 17 * k, -4 * k, S.G.moves[S.G.moves.length - 1], Math.round(56 * k)).setAngle(9)];
+    if (kind === 'entrainement') return [moveIcon(this, -14 * k, -26 * k, 'paire', Math.round(56 * k)).setAngle(-9), moveIcon(this, 17 * k, -4 * k, 'royale', Math.round(56 * k)).setAngle(9)];
     return [itemIcon(this, -17 * k, -30 * k, 'capitaine', Math.round(50 * k)).setAngle(-10), itemIcon(this, 18 * k, -22 * k, 'causerie', Math.round(50 * k)).setAngle(10), itemIcon(this, 0, 12 * k, 'remontada', Math.round(50 * k))];
   }
 
@@ -147,7 +146,7 @@ export class MercatoScene extends Phaser.Scene {
     const take = (id: string) => {
       sound.play(kind === 'entrainement' ? 'niveau' : kind === 'consignes' ? 'consigne' : 'debloque');
       if (kind === 'joueurs' && !G.squad.includes(id)) { G.squad.push(id); G.signed = (G.signed || 0) + 1; }
-      if (kind === 'entrainement') G.levels[id] = (G.levels[id] || 0) + (hasStaff(G, 'hitzfeld') ? 2 : 1);
+      if (kind === 'entrainement') train(G, id);
       if (kind === 'consignes') G.items.push(id);
       if (left > 0) { G.pendingPack = null; saveRun(G, 'mercato'); } else finish();
     };
@@ -168,9 +167,9 @@ export class MercatoScene extends Phaser.Scene {
           else if (kind === 'entrainement') {
             const lv = G.levels[id] || 0, mv = (MOVES as any)[id], up = hasStaff(G, 'hitzfeld') ? 2 : 1;
             obj = new Tile(this, x, y, 210, 266, `Niveau ${lv + 1} vers ${lv + 1 + up}`, mv.name, C.gold);
-            const a = formula(this, 0, 32, mv.base + 10 * lv, mv.prec + 0.5 * lv, 14), b = formula(this, 0, 64, mv.base + 10 * (lv + up), mv.prec + 0.5 * (lv + up), 20);
+            const a = formula(this, 0, 32, moveBase(id, lv), movePrec(id, lv), 14), b = formula(this, 0, 64, moveBase(id, lv + up), movePrec(id, lv + up), 20);
             a.x = -a.getData('w') / 2; b.x = -b.getData('w') / 2; a.setAlpha(0.7); obj.add([moveIcon(this, 0, -46, id, 96), a, b]);
-            tip(obj, () => ({ title: 'Entraînement : ' + mv.name, lines: [mv.desc, `${mv.base + 10 * lv} × ${dec(mv.prec + 0.5 * lv)} devient ${mv.base + 10 * (lv + up)} × ${dec(mv.prec + 0.5 * (lv + up))}`], accent: C.gold }));
+            tip(obj, () => ({ title: 'Entraînement : ' + mv.name, lines: [mv.desc, `${moveBase(id, lv)} × ${dec(movePrec(id, lv))} devient ${moveBase(id, lv + up)} × ${dec(movePrec(id, lv + up))}`], accent: C.gold }));
           } else { obj = itemTile(this, x, y, 210, 266, id); tip(obj, () => itemTip(id)); }
           const star = kind === 'joueurs' && (PLAYERS as any)[id].star;
           if (star) {
@@ -198,12 +197,11 @@ export class MercatoScene extends Phaser.Scene {
       new Button(this, W / 2 - 115, 424, 200, 46, yes, C.red, () => { fn(); close(); this.time.delayedCall(140, () => this.render()); }, 20), new Button(this, W / 2 + 115, 424, 200, 46, 'Garder', C.gold, close, 20)]);
   }
   confirmStaff(k: string) { this.ask(`Revendre ${(STAFF as any)[k].name} pour ${fmt(sellStaffValue(k))} ?`, 'Revendre', staffIcon(this, W / 2, 284, k, 88), () => { sellStaff(S.G, k); sound.play('vente'); }); }
-  confirmMove(k: string) { const lv = S.G.levels[k] || 0; this.ask(`Retirer ${(MOVES as any)[k].name}${lv ? ` (niveau ${lv + 1})` : ''} pour de bon ?`, 'Retirer', moveIcon(this, W / 2, 284, k, 80), () => { removeMove(S.G, k); sound.play('jette'); }); }
 
   squad() {
     const G = S.G, { layer, close } = modal(this, 1236, 690, C.sky), P = PLAYERS as any;
     layer.add(big(this, W / 2, 46, `Ton effectif ${G.squad.length}/${MAX_SQUAD}`, 24).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 78, `Vendre rapporte la moitié du prix, plus 1 M€ par but marqué cette saison. Minimum ${MIN_SQUAD} joueurs.`, 15, C.muted).setOrigin(0.5));
+    layer.add(txt(this, W / 2, 78, `Vendre rapporte la moitié du prix, plus 1 M€ par but marqué cette saison (5 au plus). Minimum ${MIN_SQUAD} joueurs.`, 15, C.muted).setOrigin(0.5));
     const ids = G.squad.slice().sort((a: string, b: string) => POS.indexOf(P[a].pos) - POS.indexOf(P[b].pos) || P[b].f - P[a].f);
     ids.forEach((id: string, i: number) => {
       const x = 100 + (i % 9) * 135, y = 196 + Math.floor(i / 9) * 264, goals = G.goals[id] || 0;

@@ -16,13 +16,9 @@ function arrow(c: Ctx, x1: number, y1: number, cx: number, cy: number, x2: numbe
 
 // Mouvements : o joueur, k gardien, x adversaire, b ballon, > flèche (x1 y1 cx cy x2 y2), G but, * étoile, t texte
 const MOVE: Record<string, string> = {
-  frappe: 'G|> 8 18 11 13 12 9|b 7 19', passe: 'o 5 17|o 19 8|> 8 15 12 12 15 10', unedeux: 'o 5 16|o 18 12|> 7 13 12 7 15 9|> 15 15 11 20 8 18', cpa: 'G|x 8 12|x 12 12|x 16 12|> 6 20 0 10 8 7|b 6 21',
-  centre: 'G|o 12 11|> 21 20 23 8 15 9|b 21 21', triangle: 'o 5 18|o 19 18|o 12 6|> 7 15 8 12 10 9|> 14 9 16 12 17 15|> 16 19 12 20 8 19', relance: 'k 12 20|o 5 9|o 19 9|> 10 17 8 15 6 12|> 14 17 16 15 18 12', recup: 'x 12 12|o 4 5|o 20 5|o 12 21|> 6 6 8 8 9 9|> 18 6 16 8 15 9',
-  long: 'o 4 20|o 20 5|> 5 17 8 3 16 4', contre: 'o 4 19|> 6 17 10 12 12 5|> 9 20 16 16 19 6|b 5 20', solo: '*|b 12 20', tiki: 'o 4 12|o 12 5|o 20 12|o 12 19|> 5 9 7 6 9 5|> 15 5 18 7 19 9|> 19 15 17 18 15 19', montee: 'k 12 21|o 12 15|o 12 9|> 12 7 12 5 12 3', totale: 'G|o 4 19|o 12 20|o 20 19|> 4 16 5 12 8 8|> 12 17 12 13 12 9|> 20 16 19 12 16 8',
-  tete: 'G|o 9 15|b 13 10|> 14 9 15 8 15 6', loin: 'G|o 12 21|> 12 18 12 14 12 8', duo: 'o 7 13|o 17 13|> 7 10 7 8 7 4|> 17 10 17 8 17 4', charniere: 'x 12 5|o 7 16|o 17 16|t = 12 16', relais: 'o 6 12|o 18 12|> 9 10 12 7 15 10|> 15 14 12 17 9 14', degagement: 'k 5 20|o 19 5|> 7 17 9 5 15 5',
-  debord: 'G|o 19 20|> 20 17 23 9 17 8|> 16 19 8 16 9 8', compat: 'F|o 8 14|o 16 14', coequip: 'M', libero: 'k 12 14|> 12 11 12 8 12 4|o 4 17|o 20 17', panenka: 'G|> 6 20 4 2 12 7|b 6 21', chevauchee: 'o 4 20|> 6 18 18 20 19 5', indirect: 'x 12 8|o 5 19|o 19 17|> 8 19 12 20 16 18|> 19 14 18 10 16 5',
-  quatuor: 'o 5 17|o 10 10|o 14 17|o 19 10|> 10 7 10 6 10 3|> 19 7 19 6 19 3', generation: '*|t 90 12 13', selnat: 'F|o 5 14|o 12 16|o 19 14', blocclub: 'o 6 8|o 18 8|o 12 17|t C 12 10', brassard: 'A', duel: 'o 8 12|x 16 12|> 3 19 5 20 8 18|> 21 19 19 20 16 18', contrepress: 'x 12 12|> 3 4 5 6 8 8|> 21 4 19 6 16 8|> 12 22 12 20 12 17',
-  carre: 'o 6 6|o 18 6|o 6 18|o 18 18|> 9 6 12 6 15 6|> 18 9 18 12 18 15|> 15 18 12 18 9 18', vieille: 't 70 12 12', vague: 't 20 12 9|> 4 19 9 14 12 19|> 12 19 17 23 20 18', dream: '* 6 14 4|* 18 14 4|* 12 8 5', melting: 'o 12 5|o 4 11|o 20 11|o 7 19|o 17 19|b 12 12', beton: 'W', clubleg: 'M|* 12 8 3', onzenat: 'F|* 12 12 5',
+  frappe: 'G|> 8 18 11 13 12 9|b 7 19', paire: 'F|o 8 15|o 16 15', deuxp: 'o 6 7|o 14 7|k 10 17|k 18 17', ligne: 'o 4 12|o 12 12|o 20 12|> 4 20 12 17 20 20',
+  trio: 'F|o 5 15|o 12 17|o 19 15', montee: 'k 12 21|o 12 15|o 12 9|> 12 7 12 5 12 3', full: 'o 4 7|o 12 7|o 20 7|k 8 17|k 16 17',
+  carre: 'F|o 4 16|o 9 19|o 15 19|o 20 16', equipe: 'F|o 3 16|o 7 20|o 12 16|o 17 20|o 21 16', royale: 'F|* 12 16 6',
 };
 const star = (c: Ctx, x: number, y: number, r: number, f = GOLD) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * .46 : r; d += (i ? 'L' : 'M') + (x + q * Math.cos(a)) + ' ' + (y + q * Math.sin(a)); } P(c, d + 'Z', f); };
 export function drawMove(c: Ctx, k: string, color: string) {

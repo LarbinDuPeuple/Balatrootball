@@ -128,3 +128,12 @@ export function floatText(scene: Phaser.Scene, x: number, y: number, s: string, 
 
 export const fmt = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',') + ' M€';
 export const dec = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',');
+/** Grand nombre lisible : 12 345, puis 1,43 M et 2,1 Md. */
+export const nb = (n: number) => {
+  const a = Math.abs(n);
+  if (a >= 1e9) return (Math.round(n / 1e7) / 100).toString().replace('.', ',') + ' Md';
+  if (a >= 1e6) return (Math.round(n / 1e4) / 100).toString().replace('.', ',') + ' M';
+  return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+};
+/** Précision : deux décimales pour les petites valeurs, un grand nombre ensuite. */
+export const pr = (n: number) => n >= 1000 ? nb(n) : String(Math.round(n * (n >= 100 ? 1 : 100)) / (n >= 100 ? 1 : 100)).replace('.', ',');

@@ -89,7 +89,7 @@ function foilTex(scene: Phaser.Scene, holo: boolean) {
 
 export class CardView extends Phaser.GameObjects.Container {
   id: string; p: any; selected = false; homeX = 0; homeY = 0; phase = Math.random() * 6;
-  pips: Phaser.GameObjects.Graphics; sway = true; hovered = false; private foil?: Phaser.GameObjects.TileSprite; private ring?: Phaser.GameObjects.Graphics;
+  pips: Phaser.GameObjects.Graphics; sway = true; hovered = false; private foil?: Phaser.GameObjects.TileSprite; private ring?: Phaser.GameObjects.Graphics; private hint?: Phaser.GameObjects.Graphics;
   constructor(scene: Phaser.Scene, x: number, y: number, id: string) {
     super(scene, x, y);
     this.id = id; const p = this.p = (PLAYERS as any)[id], r = rarity(p);
@@ -115,6 +115,11 @@ export class CardView extends Phaser.GameObjects.Container {
     if (v && !this.ring) { this.ring = this.scene.add.graphics(); this.ring.lineStyle(4, C.gold, 1).strokeRect(-CARD_W / 2 - 4, -CARD_H / 2 - 4, CARD_W + 8, CARD_H + 8); this.ring.lineStyle(8, C.gold, 0.25).strokeRect(-CARD_W / 2 - 9, -CARD_H / 2 - 9, CARD_W + 18, CARD_H + 18); this.addAt(this.ring, 0); }
     this.ring?.setVisible(v);
   }
+  /** Liseré bleu : ce joueur partage le pays d'un joueur choisi. */
+  setHint(v: boolean) {
+    if (v && !this.hint) { this.hint = this.scene.add.graphics(); this.hint.lineStyle(4, C.sky, 1).strokeRect(-CARD_W / 2 - 3, -CARD_H / 2 - 3, CARD_W + 6, CARD_H + 6); this.hint.lineStyle(8, C.sky, 0.25).strokeRect(-CARD_W / 2 - 7, -CARD_H / 2 - 7, CARD_W + 14, CARD_H + 14); this.addAt(this.hint, 0); }
+    this.hint?.setVisible(v);
+  }
   setHome(x: number, y: number, rot = 0) { this.homeX = x; this.homeY = y; this.setData('rot', rot); }
   tick(t: number) {
     if (!this.sway) return;
@@ -132,7 +137,8 @@ export function cardTip(id: string, extra: string[] = []): TipContent {
   const p = (PLAYERS as any)[id];
   const lines = [
     ...(p.power ? [`★ ${p.power.name} : ${p.power.desc}`] : []),
-    `${p.club} · ${p.nat} · années ${p.dec}`,
+    `Pays : ${p.nat} · poste : ${p.pos}`,
+    `${p.club} · années ${p.dec}`,
     ...p.styles.map((s: string) => `${s} : ${STYLE_DESC[s]}`),
     `Salaire ${fmt(p.salary)} par match · valeur ${fmt(p.price)}`,
     ...extra,

@@ -1,54 +1,67 @@
-// Simulation d'équilibrage : node scripts/sim.mjs [N]
-// Taux de victoire d'un bot glouton à chaque match, pour des effectifs typiques de début, milieu et fin de saison.
+// Simulation d'équilibrage : node scripts/sim.mjs [parties] [campagne]
+// Un bot joue des saisons entières : au match, il cherche l'action qui marque le plus ;
+// au mercato, il achète simplement (entraîneurs, entraînements, un joueur de son pays principal).
+// Affiche le taux de passage de chaque match, le danger médian et le record par match.
 const L = await import('../src/game/logic.js');
-const N = +(process.argv[2] || 150);
+const N = +(process.argv[2] || 200), campaign = process.argv[3] || 'saison';
+const P = L.PLAYERS;
 function subsets(a) { const r = []; const n = a.length; for (let mask = 1; mask < (1 << n); mask++) { const s = []; for (let i = 0; i < n; i++) if (mask & (1 << i)) s.push(a[i]); if (s.length <= 5) r.push(s); } return r; }
+const mainNat = G => { const c = {}; G.squad.forEach(id => c[P[id].nat] = (c[P[id].nat] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; };
 function playMatch(G) {
-  const m = L.newMatch(G);
+  const m = L.newMatch(G), dangers = [];
   while (!m.over) {
-    const hand = m.hand.filter(id => L.playable(m, G, id));
-    if (!hand.length) { m.over = 'loss'; break; }
     let best = null;
-    for (const s of subsets(hand)) { const e = L.evaluate(s, m, G); const score = e.goals * 1e6 + e.danger; if (!best || score > best.score) best = { s, score }; }
+    for (const s of subsets(m.hand)) { const e = L.evaluate(s, m, G); const score = e.goals * 1e12 + e.danger; if (!best || score > best.score) best = { s, score, e }; }
+    // rien ne marque et le tir use peu le mur : on change les cartes qui ne comptent pas
+    if (!best.e.goals && m.changes > 0 && best.e.danger < best.e.need / (m.poss + 1)) {
+      const drop = m.hand.filter(id => !best.e.scoring.includes(id)).slice(0, 5);
+      if (drop.length && L.changeCards(drop, m, G)) continue;
+    }
+    dangers.push(best.e.danger);
     L.playAction(best.s, m, G);
   }
-  return m;
+  return { m, dangers };
 }
-const P = Object.values(L.PLAYERS);
-const need = { GAR: 2, DEF: 4, MIL: 4, ATT: 4 };
-/** Effectif : 14 classiques dans [lo, hi], dont nStars remplacés par des stars (force <= sMax). */
-function squad(lo, hi, nStars = 0, sMax = 80, extra = 0) {
-  const out = [];
-  for (const pos in need) {
-    const c = L.shuffle(P.filter(p => p.classic && p.pos === pos && p.f >= lo && p.f <= hi)).slice(0, need[pos] + (pos === 'GAR' ? 0 : Math.ceil(extra / 3)));
-    out.push(...c.map(p => p.id));
+function shop(G) {
+  const nat = mainNat(G);
+  const buy = (cost, fn) => { if (G.budget >= cost) { G.budget = L.money(G.budget - cost); fn(); return true; } return false; };
+  // vendre les joueurs les plus faibles hors du pays principal quand l'effectif grossit
+  // entraîneurs : ceux qui touchent le pays principal d'abord, puis n'importe lequel
+  const score = k => { const s = L.STAFF[k]; if (s.nat && s.nat !== nat) return -1; if (s.group === 'sel' || s.group === 'fed') return 10; if (!s.card && !s.after && !s.retrig) return 1; return { commun: 3, rare: 5, epique: 7, legende: 9 }[s.tier]; };
+  G.offer.staff.map((k, i) => [k, i]).filter(([k]) => k && score(k) > 0).sort((a, b) => score(b[0]) - score(a[0])).forEach(([k, i]) => {
+    if (G.staff.length >= L.STAFF_SLOTS) { const worst = G.staff.slice().sort((a, b) => score(a) - score(b))[0]; if (score(worst) >= score(k)) return; L.sellStaff(G, worst); }
+    buy(L.staffCost(G, k), () => { G.staff.push(k); G.offer.staff[i] = null; });
+  });
+  // joueur du pays principal
+  if (G.squad.length < L.MAX_SQUAD) buy(L.PACKS.joueurs.price(G), () => {
+    const c = L.packContent(G, 'joueurs'); const pickId = c.sort((a, b) => (P[b].nat === nat) - (P[a].nat === nat) || P[b].f - P[a].f)[0];
+    if (pickId) { G.squad.push(pickId); G.signed++; }
+  });
+  // entraînements : la combinaison la plus jouée
+  const fav = Object.entries(G.handsPlayed || {}).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  G.offer.moves.forEach((o, i) => { if (o && fav.slice(0, 3).includes(o.k)) buy(L.movePrice(o.k), () => { L.train(G, o.k); G.offer.moves[i] = null; }); });
+  buy(4, () => { const c = L.packContent(G, 'entrainement'); const k = c.sort((a, b) => fav.indexOf(a === -1 ? 99 : a) - fav.indexOf(b))[0]; L.train(G, fav.find(f => c.includes(f)) || k); });
+  // trop de joueurs faibles hors pays : on vend
+  while (G.squad.length > 16) { const w = G.squad.filter(id => P[id].nat !== nat).sort((a, b) => P[a].f - P[b].f)[0]; if (!w || !L.sellPlayer(G, w)) break; }
+}
+const len = L.CAMPAIGNS.find(c => c.id === campaign).stages.length;
+const reached = Array(len).fill(0), passed = Array(len).fill(0), med = Array.from({ length: len }, () => []), top = Array(len).fill(0);
+for (let r = 0; r < N; r++) {
+  const G = L.newGame(campaign); L.makeOffer(G);
+  for (let st = 0; st < len; st++) {
+    G.stage = st; reached[st]++;
+    const { m, dangers } = playMatch(G);
+    dangers.sort((a, b) => a - b); med[st].push(dangers[Math.floor(dangers.length / 2)] || 0); top[st] = Math.max(top[st], ...dangers);
+    L.settle(m, G); G.history.push({ won: m.over === 'win' });
+    if (m.over !== 'win') break;
+    passed[st]++;
+    L.makeOffer(G); shop(G);
   }
-  const st = L.shuffle(P.filter(p => p.star && p.f <= sMax && p.pos !== 'GAR')).slice(0, nStars);
-  for (const s of st) { const i = out.findIndex(id => L.PLAYERS[id].pos === s.pos && !L.PLAYERS[id].star); if (i >= 0) out[i] = s.id; }
-  return out;
 }
-const cs = () => L.shuffle(Object.keys(L.MOVES).filter(k => L.MOVES[k].tier === 'commun'));
-const rs = () => L.shuffle(Object.keys(L.MOVES).filter(k => L.MOVES[k].tier === 'rare'));
-const es = () => L.shuffle(Object.keys(L.MOVES).filter(k => L.MOVES[k].tier === 'epique'));
-const commons = () => L.shuffle(Object.keys(L.STAFF).filter(k => L.STAFF[k].tier === 'commun' && !L.STAFF[k].unlock && !L.STAFF[k].group));
-const PROFILES = {
-  // match 1 à 3 : départ, un mouvement commun et un ou deux achats
-  debut: { sq: () => squad(10, 30), setup: G => { L.addMove(G, cs()[0]); } },
-  debut2: { sq: () => squad(10, 30, 0, 0, 2).concat(squad(30, 50).slice(0, 2)), setup: G => { cs().slice(0, 2).forEach(k => L.addMove(G, k)); G.staff = commons().slice(0, 1); } },
-  // match 4 à 6 : quelques classiques solides, une star, 2 entraîneurs, un rare
-  milieu: { sq: () => squad(25, 60, 1, 75, 3), setup: G => { cs().slice(0, 2).forEach(k => L.addMove(G, k)); L.addMove(G, rs()[0]); G.levels[G.moves[3]] = 1; G.staff = commons().slice(0, 2); } },
-  // match 7 à 9 : bons classiques, 3 stars, 4 entraîneurs, mouvements montés
-  fin: { sq: () => squad(45, 85, 3, 95, 4), setup: G => { L.addMove(G, cs()[0]); L.addMove(G, rs()[0]); L.addMove(G, es()[0]); G.moves.slice(3).forEach(k => G.levels[k] = 2); G.staff = [...commons().slice(0, 3), 'mental']; } },
-};
-const campaign = process.argv[3] || 'saison';
-function rate(prof, stage) {
-  let w = 0;
-  for (let i = 0; i < N; i++) {
-    const G = L.newGame(campaign); G.squad = PROFILES[prof].sq(); PROFILES[prof].setup(G); G.stage = stage;
-    if (playMatch(G).over === 'win') w++;
-  }
-  return Math.round(w / N * 100);
-}
+const mid = a => a.sort((x, y) => x - y)[Math.floor(a.length / 2)] || 0;
 console.log('campagne', campaign, '| murs', L.CAMPAIGNS.find(c => c.id === campaign).stages.map(s => s.wall).join(' '));
-console.log('profil   ' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(s => String(s).padStart(4)).join(''));
-for (const k of Object.keys(PROFILES)) console.log(k.padEnd(9) + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(s => String(rate(k, s)).padStart(4)).join(''));
+console.log('match     ' + reached.map((_, i) => String(i + 1).padStart(8)).join(''));
+console.log('passé %   ' + reached.map((n, i) => String(n ? Math.round(passed[i] / n * 100) : '-').padStart(8)).join(''));
+console.log('danger m. ' + med.map(a => String(mid(a)).padStart(8)).join(''));
+console.log('record    ' + top.map(a => String(a).padStart(8)).join(''));
+console.log('saisons gagnées', Math.round(passed[len - 1] / N * 100) + ' %');

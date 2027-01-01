@@ -1,7 +1,7 @@
 // Icônes et bulles d'info des mouvements, styles, entraîneurs et consignes.
 import Phaser from 'phaser';
 import { C, K, hex, shade } from './theme';
-import { MOVES, STAFF, ITEMS, unlockText } from '../game/logic.js';
+import { MOVES, STAFF, ITEMS, unlockText, moveBase, movePrec } from '../game/logic.js';
 import { drawItem, drawMove, drawStar, drawStyle } from '../art/icons';
 import { coachPortrait, playerPortrait } from '../art/kits';
 import { renderPortrait } from '../art/portrait';
@@ -12,12 +12,8 @@ export const TIER_NAME: Record<string, string> = { base: 'Base', commun: 'Commun
 export const TIER_COLOR: Record<string, number> = { base: 0x8d97bd, commun: C.green, rare: C.sky, epique: C.purple, legende: C.gold };
 export const STYLE_COLOR: Record<string, number> = { Vitesse: C.sky, Technique: C.purple, Physique: C.red, Leader: 0xe0a020, Pressing: 0x3fae58, 'Spécialiste': C.orange };
 export const STYLE_DESC: Record<string, string> = {
-  Vitesse: '3 dans l\'action : +1 précision (+2 à la première possession)',
-  Technique: '3 dans l\'action : +1 changement (une fois par match)',
-  Physique: '3 dans l\'action : mur -15 %',
-  Leader: 'Calme la règle Ego quand 3 stars jouent ensemble',
-  Pressing: '3 dans l\'action : mur -10 % jusqu\'à la fin du match',
-  'Spécialiste': 'Permet le Coup de pied arrêté (joueur seul)',
+  Vitesse: 'compte pour certains entraîneurs et stars', Technique: 'compte pour certains entraîneurs et stars', Physique: 'compte pour certains entraîneurs et stars',
+  Leader: 'compte pour certains entraîneurs', Pressing: 'compte pour certains entraîneurs et stars', 'Spécialiste': 'compte pour certains entraîneurs et stars',
 };
 
 /** Pastille carrée : contour, couleur, relief, puis le dessin en gros pixels. */
@@ -61,10 +57,11 @@ export function staffIcon(scene: Phaser.Scene, x: number, y: number, k: string, 
 }
 export const STAFF_TIER_COLOR = TIER_COLOR, STAFF_TIER_NAME = TIER_NAME;
 
-const strength = (k: string, lv: number) => `${(MOVES as any)[k].base + 10 * lv} base × ${String(Math.round(((MOVES as any)[k].prec + 0.5 * lv) * 10) / 10).replace('.', ',')} précision`;
+const num = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+const strength = (k: string, lv: number) => `${moveBase(k, lv)} base × ${num(movePrec(k, lv))} précision`;
 export function moveTip(k: string, lv: number) {
   const mv = (MOVES as any)[k];
-  return { title: mv.name + (lv ? ` niv. ${lv + 1}` : ''), sub: 'Mouvement ' + (mv.tier === 'base' ? 'de base' : TIER_NAME[mv.tier].toLowerCase()), lines: [mv.desc, ...(mv.ex ? [mv.ex] : []), strength(k, lv)], accent: TIER_COLOR[mv.tier] };
+  return { title: mv.name + (lv ? ` niv. ${lv + 1}` : ''), sub: 'Combinaison', lines: [mv.desc, 'Exemple : ' + mv.ex, strength(k, lv), `Niveau suivant : +${mv.up[0]} base et +${num(mv.up[1])} précision`], accent: TIER_COLOR[mv.tier] };
 }
 export function staffTip(k: string, locked = false, cost?: number) {
   const s = (STAFF as any)[k], c = cost ?? s.cost;
