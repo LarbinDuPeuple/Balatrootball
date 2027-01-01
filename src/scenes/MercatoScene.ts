@@ -2,7 +2,7 @@
 import Phaser from 'phaser';
 import {
   stageOf, seasonLength, RULES, STAFF, STAFF_SLOTS, MOVES, PLAYERS, PACKS, MAX_SQUAD, MIN_SQUAD, money, packContent, sellStaffValue, sellStaff, sellPlayer, staffCost, hasStaff, makeOffer, rerollCost, sellValue,
-  train, movePrice, moveBase, movePrec, MOVE_KEYS, wageTotal, shortName,
+  train, recruit, canSell, canUpgrade, upgrade, UPGRADES, movePrice, moveBase, movePrec, MOVE_KEYS, wageTotal, shortName,
 } from '../game/logic.js';
 import { S } from '../game/state';
 import { saveRun } from '../game/save';
@@ -17,7 +17,7 @@ import { sound } from '../audio';
 import { Tile, formula, itemTile, moveTile, packArt, staffTile } from '../ui/tiles';
 
 const SB_X = 16, SB_W = 280, IN = SB_X + 14, RX = 312;
-const PACK_COL: Record<string, number> = { joueurs: C.red, entrainement: 0xe09a1c, consignes: 0x2f86dd };
+const PACK_COL: Record<string, number> = { joueurs: C.red, entrainement: 0xe09a1c, consignes: 0x2f86dd, prepa: C.purple };
 const POS = ['GAR', 'DEF', 'MIL', 'ATT'];
 
 export class MercatoScene extends Phaser.Scene {
@@ -34,6 +34,7 @@ export class MercatoScene extends Phaser.Scene {
     crt(this);
     // booster payé mais pas encore choisi (page rechargée) : on le rouvre
     if (S.G.pendingPack) this.openPack(S.G.pendingPack.kind, S.G.pendingPack.content);
+    else if (S.G.pendingUp) this.squad(S.G.pendingUp);
   }
 
   buy(cost: number, fn: () => void, x: number, y: number) {
@@ -74,7 +75,7 @@ export class MercatoScene extends Phaser.Scene {
     G.items.forEach((k: string, i: number) => add(tip(itemIcon(this, SB_X + 134 + i * 48, 463, k, 42), () => itemTip(k))));
     const rc = rerollCost(G);
     add(new Button(this, mid, 531, SB_W - 6, 44, `Relancer (${fmt(rc)})`, C.green, () => { if (G.budget < rc) return; sound.play('relance'); G.budget = money(G.budget - rc); G.rerolls++; makeOffer(G, true); this.render(); }, 20)).setEnabled(G.budget >= rc);
-    add(new Button(this, mid, 589, SB_W - 6, 44, 'Ton effectif', C.sky, () => this.squad(), 20));
+    add(new Button(this, mid, 589, SB_W - 6, 44, `Ton effectif · ${G.sales || 0} vente${(G.sales || 0) > 1 ? 's' : ''}`, C.sky, () => this.squad(), 20));
     const next = add(new Button(this, mid, 656, SB_W - 6, 60, 'Prochain match', C.gold, () => {
       next.kill(); saveRun(G, 'match'); this.cameras.main.fadeOut(250, 11, 13, 26); this.time.delayedCall(260, () => this.scene.start('match'));
     }, 26));
@@ -100,13 +101,13 @@ export class MercatoScene extends Phaser.Scene {
     // ----- boosters
     add(panel(this, RX, 366, 952, 232)); add(tag(this, RX + 14, 373, 'Boosters'));
     Object.keys(PACKS).forEach((kind, i) => {
-      const pk = (PACKS as any)[kind], x = RX + 88 + i * 316, y = 494, price = pk.price(G), used = G.offer.packs[kind];
+      const pk = (PACKS as any)[kind], x = RX + 66 + i * 236, y = 494, price = pk.price(G), used = G.offer.packs[kind];
       const why = used ? 'Ouvert' : kind === 'joueurs' && G.squad.length >= MAX_SQUAD ? 'Effectif plein' : kind === 'consignes' && G.items.length >= 3 ? '3 consignes max' : null;
-      const pc = add(packArt(this, x, y, 122, 172, pk.name, PACK_COL[kind], used ? [] : this.packFace(kind, 1), used));
+      const pc = add(packArt(this, x, y, 104, 150, pk.name, PACK_COL[kind], used ? [] : this.packFace(kind, 0.85), used));
       if (!used) this.tweens.add({ targets: pc, y: y - 5, angle: { from: -1, to: 1.2 }, duration: 1100 + i * 140, yoyo: true, repeat: -1, ease: 'Sine.inOut' });
-      add(txt(this, x + 76, y - 66, pk.desc, 16, used ? C.muted : C.cream2, { wordWrap: { width: 146 } }).setLineSpacing(-3));
+      add(txt(this, x + 62, y - 72, pk.desc, 14, used ? C.muted : C.cream2, { wordWrap: { width: 116 } }).setLineSpacing(-4));
       const open = () => { if (G.budget < price || why) return; sound.play('achat'); G.budget = money(G.budget - price); G.offer.packs[kind] = true; G.pendingPack = { kind, content: packContent(G, kind) }; this.render(); this.openPack(kind, G.pendingPack.content); };
-      const b = add(new Button(this, x + 146, y + 56, 138, 42, why || fmt(price), C.gold, open, why ? 15 : 20)); b.setEnabled(!why && G.budget >= price);
+      const b = add(new Button(this, x + 120, y + 58, 112, 38, why || fmt(price), C.gold, open, why ? 14 : 19)); b.setEnabled(!why && G.budget >= price);
       tip(pc, () => ({ title: 'Booster ' + pk.name, lines: [pk.desc, `Prix : ${fmt(price)}`, 'Un seul achat par mercato'], accent: PACK_COL[kind] }));
       if (b.enabled) pc.setInteractive({ useHandCursor: true }).on('pointerup', () => { if (!wasLongPress(pc)) open(); });
     });
@@ -129,6 +130,7 @@ export class MercatoScene extends Phaser.Scene {
       return [notchG(this.add.graphics(), -42 * k, -62 * k, 84 * k, 93 * k, 6, C.gold), star, big(this, 0, -14 * k, '?', 34 * k, C.gold).setOrigin(0.5)];
     }
     if (kind === 'entrainement') return [moveIcon(this, -14 * k, -26 * k, 'paire', Math.round(56 * k)).setAngle(-9), moveIcon(this, 17 * k, -4 * k, 'royale', Math.round(56 * k)).setAngle(9)];
+    if (kind === 'prepa') return [big(this, 0, -30 * k, 'x1,5', 30 * k, C.gold).setOrigin(0.5).setAngle(-8), big(this, 0, 6 * k, '+25', 26 * k, C.cream).setOrigin(0.5).setAngle(6)];
     return [itemIcon(this, -17 * k, -30 * k, 'capitaine', Math.round(50 * k)).setAngle(-10), itemIcon(this, 18 * k, -22 * k, 'causerie', Math.round(50 * k)).setAngle(10), itemIcon(this, 0, 12 * k, 'remontada', Math.round(50 * k))];
   }
 
@@ -145,7 +147,8 @@ export class MercatoScene extends Phaser.Scene {
     const picked: string[] = [];
     const take = (id: string) => {
       sound.play(kind === 'entrainement' ? 'niveau' : kind === 'consignes' ? 'consigne' : 'debloque');
-      if (kind === 'joueurs' && !G.squad.includes(id)) { G.squad.push(id); G.signed = (G.signed || 0) + 1; }
+      if (kind === 'joueurs') recruit(G, id);
+      if (kind === 'prepa') { G.pendingUp = id; delete G.pendingPack; hideTip(this); close(); saveRun(G, 'mercato'); this.time.delayedCall(160, () => this.squad(id)); return; }
       if (kind === 'entrainement') train(G, id);
       if (kind === 'consignes') G.items.push(id);
       if (left > 0) { G.pendingPack = null; saveRun(G, 'mercato'); } else finish();
@@ -170,6 +173,10 @@ export class MercatoScene extends Phaser.Scene {
             const a = formula(this, 0, 32, moveBase(id, lv), movePrec(id, lv), 14), b = formula(this, 0, 64, moveBase(id, lv + up), movePrec(id, lv + up), 20);
             a.x = -a.getData('w') / 2; b.x = -b.getData('w') / 2; a.setAlpha(0.7); obj.add([moveIcon(this, 0, -46, id, 96), a, b]);
             tip(obj, () => ({ title: 'Entraînement : ' + mv.name, lines: [mv.desc, `${moveBase(id, lv)} × ${dec(movePrec(id, lv))} devient ${moveBase(id, lv + up)} × ${dec(movePrec(id, lv + up))}`], accent: C.gold }));
+          } else if (kind === 'prepa') {
+            const upg = (UPGRADES as any)[id]; obj = new Tile(this, x, y, 210, 266, 'Amélioration', upg.name, C.purple);
+            obj.add([big(this, 0, -42, upg.tag, 46, C.gold).setOrigin(0.5), txt(this, 0, 40, upg.desc, 15, C.cream2, { align: 'center', wordWrap: { width: 186 } }).setOrigin(0.5).setLineSpacing(-3)]);
+            tip(obj, () => ({ title: upg.name, sub: 'Amélioration de joueur', lines: [upg.desc, 'Tu choisis ensuite le joueur qui la reçoit', 'Elle dure toute la partie'], accent: C.purple }));
           } else { obj = itemTile(this, x, y, 210, 266, id); tip(obj, () => itemTip(id)); }
           const star = kind === 'joueurs' && (PLAYERS as any)[id].star;
           if (star) {
@@ -198,21 +205,32 @@ export class MercatoScene extends Phaser.Scene {
   }
   confirmStaff(k: string) { this.ask(`Revendre ${(STAFF as any)[k].name} pour ${fmt(sellStaffValue(k))} ?`, 'Revendre', staffIcon(this, W / 2, 284, k, 88), () => { sellStaff(S.G, k); sound.play('vente'); }); }
 
-  squad() {
-    const G = S.G, { layer, close } = modal(this, 1236, 690, C.sky), P = PLAYERS as any;
-    layer.add(big(this, W / 2, 46, `Ton effectif ${G.squad.length}/${MAX_SQUAD}`, 24).setOrigin(0.5));
-    layer.add(txt(this, W / 2, 78, `Vendre rapporte la moitié du prix, plus 1 M€ par but marqué cette saison (5 au plus). Minimum ${MIN_SQUAD} joueurs.`, 15, C.muted).setOrigin(0.5));
+  /** Effectif : vendre un joueur, ou choisir celui qui reçoit une amélioration (pick). */
+  squad(pick?: string) {
+    const G = S.G, { layer, close } = modal(this, 1236, 690, pick ? C.purple : C.sky), P = PLAYERS as any, upg = pick ? (UPGRADES as any)[pick] : null;
+    const sales = G.sales || 0;
+    layer.add(big(this, W / 2, 46, upg ? `Qui reçoit ${upg.name} ?` : `Ton effectif ${G.squad.length}/${MAX_SQUAD}`, 24).setOrigin(0.5));
+    layer.add(txt(this, W / 2, 78, upg ? upg.desc + '. Elle dure toute la partie.'
+      : `Chaque joueur recruté te donne le droit d'en vendre un. Ventes possibles : ${sales}${G.budget < 0 ? ' (budget négatif : vente libre)' : ''}. La vente rapporte la moitié du prix, plus 1 M€ par but.`, 15, upg ? C.cream2 : C.muted).setOrigin(0.5));
     const ids = G.squad.slice().sort((a: string, b: string) => POS.indexOf(P[a].pos) - POS.indexOf(P[b].pos) || P[b].f - P[a].f);
     ids.forEach((id: string, i: number) => {
       const x = 100 + (i % 9) * 135, y = 196 + Math.floor(i / 9) * 264, goals = G.goals[id] || 0;
       const cv = new CardView(this, x, y, id); cv.setScale(0.98); cv.sway = false; layer.add(cv); tip(cv, () => cardTip(id));
-      if (goals) { const g = notchG(notchG(this.add.graphics(), x + 14, y - 66, 46, 26, 5, C.edge), x + 16, y - 64, 42, 22, 4, C.gold); layer.add([g, txt(this, x + 37, y - 53, `${goals} but${goals > 1 ? 's' : ''}`, 13, C.ink).setOrigin(0.5)]); }
-      layer.add(new Button(this, x, y + 112, 118, 28, 'Vendre ' + fmt(sellValue(G, id)), C.red, () => {
-        if (!sellPlayer(G, id)) return; sound.play('vente');
-        close(); this.render(); this.time.delayedCall(140, () => this.squad());
-        floatText(this, x, y, `${shortName(P[id])} vendu`, C.green, 18);
-      }, 15).setEnabled(G.squad.length > MIN_SQUAD));
+      if (goals) { const g = notchG(notchG(this.add.graphics(), x - 60, y - 66, 46, 26, 5, C.edge), x - 58, y - 64, 42, 22, 4, C.gold); layer.add([g, txt(this, x - 37, y - 53, `${goals} but${goals > 1 ? 's' : ''}`, 13, C.ink).setOrigin(0.5)]); }
+      if (pick) {
+        const ok = canUpgrade(G, id, pick);
+        layer.add(new Button(this, x, y + 112, 118, 28, ok ? 'Améliorer' : 'Déjà fait', C.purple, () => {
+          if (!upgrade(G, id, pick)) return; delete G.pendingUp; sound.play('niveau'); hideTip(this); close(); this.render();
+          floatText(this, W / 2, 360, `${shortName(P[id])} : ${upg.name}`, C.gold, 24); burst(this, W / 2, 360, [C.purple, C.gold], 60);
+        }, 15).setEnabled(ok));
+      } else {
+        layer.add(new Button(this, x, y + 112, 118, 28, 'Vendre ' + fmt(sellValue(G, id)), C.red, () => {
+          if (!sellPlayer(G, id)) return; sound.play('vente');
+          close(); this.render(); this.time.delayedCall(140, () => this.squad());
+          floatText(this, x, y, `${shortName(P[id])} vendu`, C.green, 18);
+        }, 15).setEnabled(canSell(G)));
+      }
     });
-    layer.add(new Button(this, W / 2 + 580, 46, 44, 40, '×', C.red, () => { hideTip(this); close(); }, 24));
+    if (!pick) layer.add(new Button(this, W / 2 + 580, 46, 44, 40, '×', C.red, () => { hideTip(this); close(); }, 24));
   }
 }

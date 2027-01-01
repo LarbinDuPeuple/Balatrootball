@@ -494,6 +494,25 @@ const ITEMS = {
   douzieme: { name: 'Le 12e homme', desc: 'Dernière possession du match : précision x3', cost: 5 },
 };
 
+// ===== Améliorations de joueurs (booster Préparation) : comme les cartes améliorées de Balatro =====
+// Une fois par joueur, sauf Musculation qui se cumule. tag : l'étiquette affichée sur la carte.
+const UPGRADES = {
+  muscu: { name: 'Musculation', tag: '+25', desc: '+25 force, cumulable', f: 25, stack: true },
+  vision: { name: 'Vision du jeu', tag: '+5', desc: '+5 précision quand il compte', prec: 5 },
+  brassard: { name: 'Brassard', tag: 'x1,5', desc: 'Précision x1,5 quand il compte', x: 1.5 },
+  binat: { name: 'Double nationalité', tag: 'PAYS', desc: 'Compte pour toutes les nations', wildNat: true },
+  poly: { name: 'Polyvalence', tag: 'POSTE', desc: 'Compte pour tous les postes', wildPos: true },
+  titu: { name: 'Titulaire', tag: 'TITU', desc: 'Compte toujours, même hors combinaison', always: true },
+  bis: { name: 'Régularité', tag: 'BIS', desc: 'Se déclenche 2 fois', retrig: 1 },
+};
+/** Améliorations d'un joueur dans la partie : { muscu: 2, brassard: 1, ... }. */
+const upsOf = (G, id) => (G && G.up && G.up[id]) || {};
+function canUpgrade(G, id, k) { return !!PLAYERS[id] && G.squad.includes(id) && (UPGRADES[k].stack || !upsOf(G, id)[k]); }
+function upgrade(G, id, k) {
+  if (!canUpgrade(G, id, k)) return false;
+  G.up = G.up || {}; const u = G.up[id] = G.up[id] || {}; u[k] = (u[k] || 0) + 1; return true;
+}
+
 // ===== Règles de match et clubs légendaires à battre =====
 const RULES = {
   catenaccio: { name: 'Catenaccio', desc: 'Les attaquants ne comptent que la moitié de leur force' },
@@ -588,7 +607,7 @@ function newGame(campaign = 'saison', opts = {}) {
   const G = {
     campaign, signed: 0, budget: (CAMPAIGNS.find(c => c.id === campaign) || CAMPAIGNS[0]).budget, squad: autoStarter(),
     goals: {}, staff: [], items: [], levels: {}, moves: MOVE_KEYS.slice(), stage: 0, rerolls: 0, offer: null, history: [],
-    coaches: opts.coaches || null, starters: [], cpaGoals: 0, best: 0, handsPlayed: {},
+    coaches: opts.coaches || null, starters: [], cpaGoals: 0, best: 0, handsPlayed: {}, up: {}, sales: 0,
   };
   G.starters = G.squad.slice();
   MOVE_KEYS.forEach(k => G.levels[k] = 0);
@@ -689,13 +708,14 @@ function evaluate(ids, m, G) {
   const powersOn = m.rule !== 'gelee';
   const pow = p => powersOn && POWER_FX[p.id] ? POWER_FX[p.id] : null;
   const stars = ps.filter(p => pow(p));
-  const wildNat = new Set(stars.filter(p => pow(p).wildNat).map(p => p.id));
-  const wildPos = new Set(stars.filter(p => pow(p).wildPos).map(p => p.id));
+  const up = p => upsOf(G, p.id);
+  const wildNat = new Set(ps.filter(p => (pow(p) && pow(p).wildNat) || up(p).binat).map(p => p.id));
+  const wildPos = new Set(ps.filter(p => (pow(p) && pow(p).wildPos) || up(p).poly).map(p => p.id));
   const det = detect(ps, { wildNat, wildPos, three: hasStaff(G, 'michels') });
   const move = det.move;
   let sc = det.idx.map(i => ps[i]);
   // joueurs qui comptent toujours (pouvoirs, Hymne national)
-  ps.forEach(p => { if (!sc.includes(p) && (nx.all || (pow(p) && pow(p).always))) sc.push(p); });
+  ps.forEach(p => { if (!sc.includes(p) && (nx.all || (pow(p) && pow(p).always) || up(p).titu)) sc.push(p); });
   if (m.rule === 'hambourg83') sc = sc.filter(p => p.pos !== 'GAR' && p.pos !== 'DEF');
   sc.sort((a, b) => ps.indexOf(a) - ps.indexOf(b));
   const c = { m, G, ps, sc, move, n, first: m.played === 0, last: m.poss === 1, goals: seasonGoals(G), wins: seasonWins(G) };
@@ -714,7 +734,7 @@ function evaluate(ids, m, G) {
   // force de chaque joueur (règles, consignes, pouvoirs)
   const forces = {};
   ps.forEach(p => {
-    let f = p.f;
+    let f = p.f + 25 * (up(p).muscu || 0);
     if ((m.rule === 'catenaccio' || m.rule === 'simeone') && p.pos === 'ATT') f = Math.floor(f / 2);
     if (m.rule === 'ajax95' && p.star) f = Math.floor(f / 2);
     if (hasStaff(G, 'jeunes') && (G.starters || []).includes(p.id)) f *= 3;
@@ -728,13 +748,15 @@ function evaluate(ids, m, G) {
   if (nx.base) apply({ chips: nx.base }, 'item', { label: 'Ballon long : +' + nx.base + ' force' });
   // les joueurs qui comptent, un par un, de gauche à droite
   sc.forEach(p => {
-    let trig = 1 + (nx.retrig ? 1 : 0);
+    let trig = 1 + (nx.retrig ? 1 : 0) + (up(p).bis ? 1 : 0);
     stars.forEach(s => { if (pow(s).retrig) trig += pow(s).retrig(c, p, s); });
     G.staff.forEach(k => { const st = STAFF[k]; if (st && st.retrig) trig += st.retrig(c, p); });
     for (let t = 0; t < trig; t++) {
       apply({ chips: forces[p.id] }, 'card', { id: p.id, again: t > 0, label: (t ? 'Encore ! ' : '') + '+' + forces[p.id] });
       const pw = pow(p);
       if (pw && pw.score) apply(pw.score(c, p), 'card', { id: p.id, power: true });
+      if (up(p).vision) apply({ prec: 5 }, 'card', { id: p.id, upg: true, label: 'Vision du jeu : +5 précision' });
+      if (up(p).brassard) apply({ x: 1.5 }, 'card', { id: p.id, upg: true, label: 'Brassard : précision x1,5' });
       stars.forEach(s => { if (pow(s).each) apply(pow(s).each(c, p), 'card', { id: p.id, star: s.id }); });
       G.staff.forEach(k => { const st = STAFF[k]; if (st && st.card) apply(st.card(c, p), 'staff', { k, id: p.id }); });
       if (nx.perCard) apply({ prec: nx.perCard }, 'item', { id: p.id, label: 'Vestiaire soudé : +' + nx.perCard + ' précision' });
@@ -954,7 +976,7 @@ function offerMoves(G) {
   return out;
 }
 function makeOffer(G, keepPacks = false) {
-  const packs = keepPacks && G.offer ? G.offer.packs : { joueurs: false, entrainement: false, consignes: false };
+  const packs = keepPacks && G.offer ? G.offer.packs : { joueurs: false, entrainement: false, consignes: false, prepa: false };
   G.offer = { staff: pickStaff(G, 2), moves: offerMoves(G), packs };
 }
 /** Une séance d'entraînement : la combinaison gagne 1 niveau (2 avec Hitzfeld). */
@@ -963,6 +985,7 @@ const PACKS = {
   joueurs: { name: 'Joueurs', desc: 'Choisis 1 joueur parmi 3 (une star de temps en temps)', price: G => 6 + G.stage },
   entrainement: { name: 'Entraînement', desc: 'Choisis 1 combinaison à faire monter de niveau parmi 3', price: () => 4 },
   consignes: { name: 'Consignes', desc: 'Choisis 1 consigne à usage unique parmi 3', price: () => 3 },
+  prepa: { name: 'Préparation', desc: 'Choisis 1 amélioration parmi 3 pour un de tes joueurs', price: () => 5 },
 };
 /** Fourchette de force des classiques du booster selon l'avancée de la campagne. */
 function classicRange(stage) { return stage < 3 ? [20, 50] : stage < 6 ? [40, 75] : [55, 90]; }
@@ -984,15 +1007,22 @@ function packContent(G, kind) {
     return out;
   }
   if (kind === 'entrainement') return shuffle(MOVE_KEYS.slice()).slice(0, 3);
+  if (kind === 'prepa') return shuffle(Object.keys(UPGRADES)).slice(0, 3);
   return shuffle(Object.keys(ITEMS)).slice(0, 3);
 }
 /** Vend un joueur une seule fois ; ne fait rien s'il n'est plus dans l'effectif. */
+// Une vente par joueur recruté, comme un vrai mercato : on ne peut pas dégraisser l'effectif à volonté.
+// Exception : avec un budget négatif, on peut toujours vendre pour se renflouer.
+function canSell(G) { return G.squad.length > MIN_SQUAD && ((G.sales || 0) > 0 || G.budget < 0); }
 function sellPlayer(G, id) {
-  const i = G.squad.indexOf(id); if (i < 0 || G.squad.length <= MIN_SQUAD) return false;
-  G.budget = money(G.budget + sellValue(G, id)); G.squad.splice(i, 1); return true;
+  const i = G.squad.indexOf(id); if (i < 0 || !canSell(G)) return false;
+  if ((G.sales || 0) > 0) G.sales--;
+  G.budget = money(G.budget + sellValue(G, id)); G.squad.splice(i, 1); if (G.up) delete G.up[id]; return true;
 }
+/** Recrute un joueur : une vente de plus devient possible. */
+function recruit(G, id) { if (G.squad.includes(id) || G.squad.length >= MAX_SQUAD) return false; G.squad.push(id); G.signed = (G.signed || 0) + 1; G.sales = (G.sales || 0) + 1; return true; }
 function sellStaff(G, k) { const i = G.staff.indexOf(k); if (i < 0) return false; G.budget = money(G.budget + sellStaffValue(k)); G.staff.splice(i, 1); return true; }
-const MIN_SQUAD = 8, MAX_SQUAD = 20, money = x => Math.round(x * 10) / 10;
+const MIN_SQUAD = 8, MAX_SQUAD = 18, money = x => Math.round(x * 10) / 10;
 function sellStaffValue(k) { return Math.floor(STAFF[k].cost / 2); }
 function wageTotal(G) { return money(G.squad.reduce((a, id) => a + PLAYERS[id].salary, 0)); }
 
@@ -1000,5 +1030,5 @@ export {
   LINES, POSTES, NATIONS, CLUBS, PLAYERS, force, MOVES, MOVE_KEYS, moveBase, movePrec, detect, STARTER, MOVE_SLOTS, STAFF, STAFF_SLOTS, ITEMS, RULES, SEASON, CAMPAIGNS, campaignOf, stageOf, seasonLength, campaignUnlocks,
   setRng, shuffle, shortName, sellPlayer, sellStaff, MIN_SQUAD, MAX_SQUAD, money, newGame, newMatch, evaluate, playAction, changeCards, settle, makeOffer, useItem, itemsAllowed, winMargin,
   sellValue, rerollCost, PACKS, packContent, sellStaffValue, price, movePrice, train, hasStaff, handSize, wageTotal, wallNow, goalsFor,
-  drawStarters, coachUnlocks, coachAvailable, unlockText, staffCost, NATION_TIER, TOP_NATIONS, STAR_CHANCE, classicRange, seasonGoals, seasonWins,
+  drawStarters, UPGRADES, upsOf, canUpgrade, upgrade, canSell, recruit, coachUnlocks, coachAvailable, unlockText, staffCost, NATION_TIER, TOP_NATIONS, STAR_CHANCE, classicRange, seasonGoals, seasonWins,
 };

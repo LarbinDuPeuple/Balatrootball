@@ -8,6 +8,8 @@ Comme au poker, chaque carte a deux infos : le pays fait la couleur, le poste fa
 
 Danger = (base de la combinaison + force des joueurs qui comptent) × précision. Club, génération et style ne comptent qu'à travers les entraîneurs et les pouvoirs de stars, qui ajoutent de la précision, la multiplient joueur par joueur, font se déclencher des joueurs deux fois ou grandissent au fil de la saison. Un but si le danger passe le mur, puis un de plus chaque fois qu'il fait 10 fois le mur.
 
+Le booster Préparation améliore un joueur pour toute la partie (+25 force, +5 précision, précision x1,5, double nationalité, polyvalence, titulaire, double déclenchement). Chaque joueur recruté donne le droit d'en vendre un : l'effectif ne peut pas fondre à 5 joueurs d'un même pays.
+
 ## Lancer le jeu
 
 ```bash

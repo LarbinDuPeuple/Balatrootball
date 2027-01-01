@@ -1,6 +1,7 @@
 // Carte joueur : tout le décor fixe est peint une seule fois dans une texture, les reflets et la fatigue sont animés par-dessus.
 import Phaser from 'phaser';
-import { PLAYERS, CLUBS, shortName } from '../game/logic.js';
+import { PLAYERS, CLUBS, UPGRADES, shortName } from '../game/logic.js';
+import { S } from '../game/state';
 import { portraitTex, paintBadge, paintStar, STYLE_COLOR, STYLE_DESC } from './icons';
 import { drawStyle } from '../art/icons';
 import { drawFlag } from '../art/flags';
@@ -89,7 +90,7 @@ function foilTex(scene: Phaser.Scene, holo: boolean) {
 
 export class CardView extends Phaser.GameObjects.Container {
   id: string; p: any; selected = false; homeX = 0; homeY = 0; phase = Math.random() * 6;
-  pips: Phaser.GameObjects.Graphics; sway = true; hovered = false; private foil?: Phaser.GameObjects.TileSprite; private ring?: Phaser.GameObjects.Graphics; private hint?: Phaser.GameObjects.Graphics;
+  pips: Phaser.GameObjects.Graphics; sway = true; hovered = false; private foil?: Phaser.GameObjects.TileSprite; private ring?: Phaser.GameObjects.Graphics; private hint?: Phaser.GameObjects.Graphics; private ups?: Phaser.GameObjects.Container;
   constructor(scene: Phaser.Scene, x: number, y: number, id: string) {
     super(scene, x, y);
     this.id = id; const p = this.p = (PLAYERS as any)[id], r = rarity(p);
@@ -102,6 +103,7 @@ export class CardView extends Phaser.GameObjects.Container {
     }
     this.pips = scene.add.graphics();
     this.add(this.pips);
+    this.drawUps();
     this.setSize(CARD_W, CARD_H);
     scene.add.existing(this);
   }
@@ -114,6 +116,20 @@ export class CardView extends Phaser.GameObjects.Container {
     if (this.selected === v) return; this.selected = v;
     if (v && !this.ring) { this.ring = this.scene.add.graphics(); this.ring.lineStyle(4, C.gold, 1).strokeRect(-CARD_W / 2 - 4, -CARD_H / 2 - 4, CARD_W + 8, CARD_H + 8); this.ring.lineStyle(8, C.gold, 0.25).strokeRect(-CARD_W / 2 - 9, -CARD_H / 2 - 9, CARD_W + 18, CARD_H + 18); this.addAt(this.ring, 0); }
     this.ring?.setVisible(v);
+  }
+  /** Étiquettes des améliorations de la partie en cours, empilées à droite du portrait. */
+  drawUps() {
+    this.ups?.destroy();
+    const u = (S.G?.squad?.includes(this.id) && S.G.up?.[this.id]) || {}, keys = Object.keys(u).filter(k => (UPGRADES as any)[k]);
+    if (!keys.length) return;
+    const box = this.ups = this.scene.add.container(0, 0); this.add(box);
+    keys.forEach((k, i) => {
+      const up = (UPGRADES as any)[k], label = k === 'muscu' ? '+' + 25 * u[k] : up.tag, y = -CARD_H / 2 + 30 + i * 21, x = CARD_W / 2 - 6;
+      const t = this.scene.add.text(x - 4, y + 9, label, { fontFamily: FONT, fontSize: '14px', color: '#1a1220' }).setOrigin(1, 0.5);
+      const w = t.width + 9, g = this.scene.add.graphics();
+      g.fillStyle(C.edge, 1).fillRect(x - w - 1, y - 1, w + 2, 20); g.fillStyle(C.gold, 1).fillRect(x - w, y, w, 18); g.fillStyle(0xffffff, 0.35).fillRect(x - w, y, w, 3);
+      box.add([g, t]);
+    });
   }
   /** Liseré bleu : ce joueur partage le pays d'un joueur choisi. */
   setHint(v: boolean) {
@@ -139,6 +155,7 @@ export function cardTip(id: string, extra: string[] = []): TipContent {
     ...(p.power ? [`★ ${p.power.name} : ${p.power.desc}`] : []),
     `Pays : ${p.nat} · poste : ${p.pos}`,
     `${p.club} · années ${p.dec}`,
+    ...Object.entries((S.G?.squad?.includes(id) && S.G.up?.[id]) || {}).filter(([k]) => (UPGRADES as any)[k]).map(([k, n]) => `Amélioré · ${(UPGRADES as any)[k].name}${(n as number) > 1 ? ' x' + n : ''} : ${(UPGRADES as any)[k].desc}`),
     ...p.styles.map((s: string) => `${s} : ${STYLE_DESC[s]}`),
     `Salaire ${fmt(p.salary)} par match · valeur ${fmt(p.price)}`,
     ...extra,

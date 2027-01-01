@@ -34,6 +34,7 @@ export function loadRun(): { G: any; where: Where; at: number } | null {
     const s = JSON.parse(raw);
     if (s.v !== SAVE_VERSION || !valid(s.G)) { clearRun(); return null; }
     Object.keys(MOVES).forEach(k => { if (s.G.levels[k] === undefined) s.G.levels[k] = 0; });
+    s.G.up = s.G.up || {}; s.G.sales = s.G.sales || 0;
     return { G: s.G, where: s.where === 'mercato' ? 'mercato' : 'match', at: s.at || 0 };
   } catch { clearRun(); return null; }
 }

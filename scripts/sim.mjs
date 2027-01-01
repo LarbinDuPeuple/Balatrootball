@@ -35,8 +35,11 @@ function shop(G) {
   // joueur du pays principal
   if (G.squad.length < L.MAX_SQUAD) buy(L.PACKS.joueurs.price(G), () => {
     const c = L.packContent(G, 'joueurs'); const pickId = c.sort((a, b) => (P[b].nat === nat) - (P[a].nat === nat) || P[b].f - P[a].f)[0];
-    if (pickId) { G.squad.push(pickId); G.signed++; }
+    if (pickId) L.recruit(G, pickId);
   });
+  // préparation : la meilleure amélioration sur le meilleur joueur du pays principal
+  buy(5, () => { const c = L.packContent(G, 'prepa'), pref = ['bis', 'brassard', 'binat', 'vision', 'titu', 'muscu', 'poly']; const k = pref.find(x => c.includes(x));
+    const id = G.squad.filter(i => P[i].nat === nat && L.canUpgrade(G, i, k)).sort((a, b) => P[b].f - P[a].f)[0]; if (id) L.upgrade(G, id, k); });
   // entraînements : la combinaison la plus jouée
   const fav = Object.entries(G.handsPlayed || {}).sort((a, b) => b[1] - a[1]).map(x => x[0]);
   G.offer.moves.forEach((o, i) => { if (o && fav.slice(0, 3).includes(o.k)) buy(L.movePrice(o.k), () => { L.train(G, o.k); G.offer.moves[i] = null; }); });

@@ -87,16 +87,22 @@ check(await scene() === 'mercato', 'pas de mercato'); await song('mercato'); che
 await pg.evaluate(() => { const G = window.__S.G; G.budget = 90; G.staff = ['domenech', 'happel', 'trapattoni', 'hitzfeld', 'mister']; G.items = ['remontada']; window.game.scene.getScene('mercato').render(); }); await wait(300);
 await press('Relancer', 500); await shot('16-mercato-riche');
 // booster : rechargement après paiement, il doit se rouvrir
-await click(400, 490, 300); await opened(); await shot('17-booster');
+await click(378, 490, 300); await opened(); await shot('17-booster');
 const pend = await pg.evaluate(() => window.__S.G.pendingPack?.content.join()); check(!!pend, 'booster non mémorisé');
 await load(() => pg.reload()); await press('Continuer', 300); await opened();
 check(await pg.evaluate(() => window.__S.G.pendingPack?.content.join()) === pend, 'booster perdu au rechargement');
 const n0 = await pg.evaluate(() => window.__S.G.squad.length); await click(640, 375, 20); await click(640, 375, 1800);
 check(await pg.evaluate(() => window.__S.G.squad.length) === n0 + 1, 'un seul joueur attendu');
-await click(720, 490, 300); await opened(); await shot('18-entrainement'); await press('Ne rien prendre');
-await click(1030, 490, 300); await opened(); await shot('19-consignes'); await press('Ne rien prendre');
+await click(614, 490, 300); await opened(); await shot('18-entrainement'); await press('Ne rien prendre');
+await click(850, 490, 300); await opened(); await shot('19-consignes'); await press('Ne rien prendre');
+// préparation : une amélioration, puis le joueur qui la reçoit (gardée au rechargement)
+await click(1086, 490, 300); await opened(); await shot('19b-preparation'); await click(640, 375, 1400);
+check(await pg.evaluate(() => !!window.__S.G.pendingUp), 'amélioration non mémorisée');
+await load(() => pg.reload()); await press('Continuer', 1500); await shot('19c-choix-joueur'); await press('Améliorer', 900);
+check(await pg.evaluate(() => !window.__S.G.pendingUp && Object.keys(window.__S.G.up).length === 1), 'amélioration non appliquée');
 await press('Ton effectif'); await shot('20-effectif');
 const n1 = await pg.evaluate(() => window.__S.G.squad.length); await press('Vendre', 900, true); check(await pg.evaluate(() => window.__S.G.squad.length) === n1 - 1, 'double vente');
+check(!await find('Vendre'), 'vente possible sans recrue');
 await press('×'); await hover(60, 408); await shot('21-infobulle-coach');
 await press('Prochain match', 1800); await press('Jouer', 700); await shot('22-match2');
 }
